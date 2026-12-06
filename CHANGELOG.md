@@ -16,8 +16,10 @@ on a European copy yet: tell us how it works).
 players, skater and goalie ratings, contracts, team names, lines and strategies. Change what you want in Excel and save. **Import
 from Excel** shows every change first, and the cells it cannot take in red with the reason. **Apply** puts the changes into your
 edits, exactly as if you had typed them on the player card, and nothing goes into the roster until you press Save. **Take back
-import** undoes an import you applied; what you typed after it stays. Rename a custom team on the Teams sheet and move players
-there in the Players sheet's Team column to make a team of your own. A file saved as CSV files in a zip works too.
+import** undoes an import you applied, until you save; what you typed after it stays. A file exported before the roster changed
+(an edit, another import or an update) is marked first in the preview: export again, or check the list. Rename a custom team on
+the Teams sheet and move players there in the Players sheet's Team column to make a team of your own. A file saved as CSV files in
+a zip works too.
 
 ## 1.00.0 (2026-11-27)
 
