@@ -3,12 +3,14 @@ Take back, and what refuses an import. Needs the base roster (conftest.py); noth
 import json
 import os
 
+from legacy_roster import savedata
+
 import pytest
 
 from legacy_roster import edits, layout as L, lines as LN
 from legacy_roster.sheets import book as B, files as F
 
-from .test_app import app, idle, wait  # noqa: F401  (app is the fixture)
+from .test_app import app, idle, read_roster, wait  # noqa: F401  (app is the fixture)
 
 
 @pytest.fixture
@@ -19,14 +21,12 @@ def sheets(app):  # noqa: F811
     host, upd, ed, _uni, sd = app
     ln, st = LinesController(host, ed), StrategyController(host, ed)
     sh = SheetsController(host, ed)
-    ed.opened()
-    wait(lambda: ed.snap is not None)   # under load the scan may not have started the read when idle() first looks
-    idle(ed)
+    read_roster(ed, upd)
     return host, upd, ed, sh, ln, st
 
 
 def exported(ed):
-    return {t.name: t for t in B.export_tables(ed.snap, {}, 'test')}
+    return {t.name: t for t in B.export_tables(ed.snap, ed.teams, 'test')}      # as the Export button makes it
 
 
 def put(tables, sheet, key, header, value):
@@ -182,3 +182,88 @@ def test_an_import_is_refused_on_a_roster_file_while_busy_and_once_stale(sheets,
     idle(ed)
     s = sh.snapshot()
     assert s['export']['enabled'] and not s['import']['enabled'] and 'roster file' in s['import']['tip'].lower()
+
+
+def test_take_back_ends_once_the_roster_is_saved_in_place_or_as_new(sheets):
+    _host, upd, ed, sh, _ln, _st = sheets
+    _edm, skaters = oilers(ed)
+    one, two = skaters[:2]
+    tables = exported(ed)
+    put(tables, B.PLAYERS, one.pid, 'Number', 98 if one.num != 98 else 96)
+    read_in(sh, ed, tables)
+    sh.apply()
+    idle(ed)
+    assert sh.snapshot()['take_back']['enabled']
+    upd.set_save_mode('update')
+    sys_data = upd.selected_slot().sys_data
+    stamp = os.stat(sys_data).st_mtime_ns
+    ed.save()
+    wait(lambda: os.stat(sys_data).st_mtime_ns != stamp and not ed.busy and ed.status[0] != "Saving...")
+    before = edits.load()
+    sh.take_back()                          # straight away: no snapshot() in between to notice the save
+    idle(ed)
+    assert sh.taken is None and edits.load() == before and one.who in ed.edits
+    ed.opened()
+    idle(ed)
+    wait(lambda: not upd.scanning)
+    assert not sh.snapshot()['take_back']['enabled'] and ed.snapshot()['unsaved'] == 0
+    # the same after an import saved as a new roster: the tabs go on with the new one
+    tables = exported(ed)
+    put(tables, B.PLAYERS, two.pid, 'Number', 97 if two.num != 97 else 95)
+    read_in(sh, ed, tables)
+    sh.apply()
+    idle(ed)
+    assert sh.snapshot()['take_back']['enabled']
+    upd.set_save_mode('new')
+    old = {s.folder for s in savedata.list_rosters(upd.rpcs3.savedata)}
+    ed.save()
+    wait(lambda: len(savedata.list_rosters(upd.rpcs3.savedata)) == len(old) + 1 and not ed.busy
+         and ed.status[0] != "Saving...")
+    sh.take_back()
+    idle(ed)
+    assert sh.taken is None and two.who in ed.edits
+    new = ({s.folder for s in savedata.list_rosters(upd.rpcs3.savedata)} - old).pop()
+    wait(lambda: ed.slot is not None and ed.slot.folder == new and ed.view is not None and not upd.scanning)
+    idle(ed)
+    assert not sh.snapshot()['take_back']['enabled']
+
+
+def test_a_file_older_than_the_roster_is_said_and_only_its_old_cells_show(sheets):
+    _host, _upd, ed, sh, _ln, _st = sheets
+    edm, skaters = oilers(ed)
+    one, two = skaters[:2]
+    # edits already made and a team name not saved yet: an untouched export of that is not "older"
+    ed.set_league('NHL')
+    ed.pick_team(edm)
+    row = next(r for r in ed.snapshot()['rows'] if r['name'] == two.name)
+    ed.pick_player(row['id'])
+    assert ed.apply(dict(ed.snapshot()['card']['values'], num='71' if two.num != 71 else '72')) == 'applied'
+    idle(ed)
+    ed.teams[str(edm)] = dict(ed.teams.get(str(edm)) or {}, full='Edmonton Test')
+    ed._edits_saved(players=False)
+    tables = exported(ed)
+    plan = B.plan(F.to_xlsx(list(tables.values())), ed.snap, ed.edits, ed.teams)
+    assert plan.stale == '' and plan.empty
+    # a card edit after the export: the old file says so and lists exactly that cell
+    old = {name: [list(r) for r in t.rows] for name, t in tables.items()}
+    row = next(r for r in ed.snapshot()['rows'] if r['name'] == one.name)
+    ed.pick_player(row['id'])
+    num = 77 if one.num != 77 else 78
+    assert ed.apply(dict(ed.snapshot()['card']['values'], num=str(num))) == 'applied'
+    idle(ed)
+    for name, t in tables.items():
+        t.rows = [list(r) for r in old[name]]
+    s = read_in(sh, ed, tables, 'old.xlsx')
+    p = s['preview']
+    assert 'changed since this file was exported' in p['stale']
+    assert [(g['sheet'], g['count']) for g in p['groups']] == [(B.PLAYERS, 1)] and p['apply']['enabled']
+    sh.close()
+    # a file read after it went in: nothing to do, nothing to warn about
+    tables = exported(ed)
+    put(tables, B.PLAYERS, one.pid, 'Number', num + 2)
+    read_in(sh, ed, tables, 'new.xlsx')
+    sh.apply()
+    idle(ed)
+    s = read_in(sh, ed, tables, 'new.xlsx')
+    p = s['preview']
+    assert p['summary'].startswith('Nothing changed') and p['stale'] == ''

@@ -66,13 +66,15 @@ class Plan:
     """What an imported workbook changes. `edits` / `teams` are the whole edits with the import in (copies: the
     editor's own are not touched); `touched` / `touched_teams` the keys the import changed; `changes` [(sheet, row,
     text)], `refused` [(sheet, row, column, why)] (row 0: the whole sheet), `notes` [text], `problems` what the safety
-    checks found on the roster with the import (a Save would be refused while there are any)."""
+    checks found on the roster with the import (a Save would be refused while there are any), `stale` a warning when
+    the roster changed since the file was exported (its About sheet's Contents mark)."""
 
     def __init__(self, my_edits, team_edits):
         self.edits = copy.deepcopy(dict(my_edits or {}))
         self.teams = copy.deepcopy(dict(team_edits or {}))
         self.touched, self.touched_teams = set(), set()
         self.changes, self.refused, self.notes, self.problems = [], [], [], []
+        self.stale = ''             # said when the roster changed since the file was exported
 
     @property
     def empty(self):
@@ -89,6 +91,20 @@ def fingerprint(snap):
     """12 letters that change when the roster's people change (the About sheet's Roster)."""
     text = '\n'.join(sorted(f"{p.pid}|{p.who}" for p in snap.by_who.values()))
     return hashlib.sha1(text.encode('utf-8')).hexdigest()[:12]
+
+
+def contents_mark(tables):
+    """12 letters that change when anything the sheets other than About hold changes (the About sheet's Contents):
+    each sheet's rows are taken sorted, so their order does not count."""
+    h = hashlib.sha1()
+    for t in tables:
+        if t.name == ABOUT:
+            continue
+        h.update(''.join([t.name] + [str(c) for c in t.headers]).encode('utf-8') + b'')
+        for line in sorted(''.join('' if v is None else str(v) for v in row) for row in t.rows):
+            h.update(line.encode('utf-8') + b'')
+        h.update(b'')
+    return h.hexdigest()[:12]
 
 
 # --- export ------------------------------------------------------------------------------------------------------
@@ -153,13 +169,10 @@ def export_tables(snap, team_edits=None, version='', now=None):
     team_edits = team_edits or {}
     labels = team_labels(snap)
     now = now or datetime.datetime.now().replace(microsecond=0)
-    about = F.Table(ABOUT, ['Item', 'Value'], [['Format', FORMAT], ['Program', f"Blueline {version}".strip()],
-                                               ['Roster', fingerprint(snap)], ['Exported', now.isoformat(sep=' ')],
-                                               [None, None]] + [['How to', line] for line in LEGEND])
     persons = people(snap)
     rows = [_export_player(snap, p, labels) for p in persons]
     players = F.Table(PLAYERS, [h for _, h in PLAYER_COLUMNS], [[r[k] for k, _ in PLAYER_COLUMNS] for r in rows])
-    sheets = [about, players]
+    sheets = [players]
     for goalie, name, attrs in ((False, SKATERS, model.SKATER_ATTRIBUTES), (True, GOALIES, model.GOALIE_ATTRIBUTES)):
         sheets.append(F.Table(name, [ID, NAME] + attrs,
                               [[p.pid, p.name] + [p.ratings.get(a) for a in attrs]
@@ -205,7 +218,11 @@ def export_tables(snap, team_edits=None, version='', now=None):
         if values is not None:
             strat_rows.append([t, snap.team_name(t)] + [_strategy_cell(f, values[f]) for f, _ in columns])
     sheets.append(F.Table(STRATEGY, ['Slot', 'Team'] + [h for _, h in columns], strat_rows))
-    return sheets
+    about = F.Table(ABOUT, ['Item', 'Value'], [['Format', FORMAT], ['Program', f"Blueline {version}".strip()],
+                                               ['Roster', fingerprint(snap)], ['Contents', contents_mark(sheets)],
+                                               ['Exported', now.isoformat(sep=' ')],
+                                               [None, None]] + [['How to', line] for line in LEGEND])
+    return [about] + sheets
 
 
 # --- import ------------------------------------------------------------------------------------------------------
@@ -268,6 +285,7 @@ def _yes(value):
 class _Import:
     def __init__(self, book, snap, my_edits, team_edits, rebuild):
         self.snap, self.rebuild = snap, rebuild
+        self.team_edits = copy.deepcopy(dict(team_edits or {}))     # as the export saw them (the plan's copy changes)
         self.old_edits = dict(my_edits or {})
         self.plan = Plan(my_edits, team_edits)
         self.sheets = {}
@@ -321,10 +339,18 @@ class _Import:
                                        "left alone.")
         except F.SheetError:
             pass
-        mark = found.get('roster')
-        if mark is not None and str(mark).strip() != fingerprint(self.snap):
-            self.plan.notes.append("This file was exported from another roster, or the roster changed since: rows "
-                                   "are found by Id and name, and a row whose name no longer matches is left out.")
+        mark = found.get('contents')
+        if mark is None or str(mark).strip() == contents_mark(export_tables(self.snap, self.team_edits)):
+            return
+        who = found.get('roster')
+        if who is not None and str(who).strip() != fingerprint(self.snap):
+            self.plan.stale = ("This file was exported from another roster, or players came and went since. Rows are "
+                               "found by Id and name (a row whose name no longer matches is left out), and a cell the "
+                               "file still holds from before counts as a change: export again to be sure.")
+        else:
+            self.plan.stale = ("The roster changed since this file was exported (an edit, an import or an update). A "
+                               "cell the file still holds from before counts as a change and would undo that: check "
+                               "the list, or export again and make your changes there.")
 
     def team_names(self):
         s = self.sheet(TEAMS, TEAM_COLUMNS)

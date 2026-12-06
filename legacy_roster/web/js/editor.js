@@ -495,6 +495,7 @@ function SheetsWindow({ sh }) {
   return html`<${Modal} title=${'Import ' + p.source} wide onClose=${() => call('sheets_close')}
       buttons=${html`<${Button} kind="primary" disabled=${!p.apply.enabled} onClick=${() => call('sheets_apply')}>${p.apply.text}<//>
         <${Button} onClick=${() => call('sheets_close')}>Cancel<//>`}>
+    ${p.stale && html`<p class="sheet-line warn">${p.stale}</p>`}
     <p class="small-note">${p.summary} Apply puts them into your edits; nothing goes into the roster until you press Save.</p>
     ${p.problems_note && html`<p class="sheet-line bad">${p.problems_note}</p>`}
     ${p.problems.map((t, i) => html`<p key=${'p' + i} class="sheet-line bad">${t}</p>`)}
@@ -790,15 +791,16 @@ function SheetButtons({ sh }) {
   <//>`;
 }
 
-export function SaveBar({ s }) {
-  const sh = useSlice('sheets');
+export function SaveBar({ s, tab }) {
+  const slice = useSlice('sheets');
+  const sh = tab === 'roster' ? slice : null;        // the spreadsheet buttons belong to the Roster tab
   if (!s || !s.roster) return null;
-  if (s.save.file) return html`<div class="savebar card">
+  if (s.save.file) return html`<div class=${cls('savebar card', sh && 'sheets')}>
     <${Button} kind=${s.edits_count ? 'gold-line' : 'ghost'} onClick=${() => call('edits_open')}>My edits (${s.edits_count})<//>
     <${SheetButtons} sh=${sh}/>
     <span class="sb-roster ambertext" style=${{ whiteSpace: 'normal' }} title=${s.roster.folder}>${s.save.file}</span>
   </div>`;
-  return html`<div class="savebar card">
+  return html`<div class=${cls('savebar card', sh && 'sheets')}>
     <${Button} kind=${s.edits_count ? 'gold-line' : 'ghost'} onClick=${() => call('edits_open')}>My edits (${s.edits_count})<//>
     <${SheetButtons} sh=${sh}/>
     <span class=${cls('sb-roster', s.unsaved ? 'ambertext' : 'faint')} title=${s.roster.name}>

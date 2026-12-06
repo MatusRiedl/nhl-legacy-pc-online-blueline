@@ -216,7 +216,7 @@ function App() {
           : html`<${NoRoster} editor=${editor} onSetup=${() => pickTab('setup')}/>`}
           ${roster && !editor.loaded && html`<div class="ed-loading"><div class="spinner"></div><div>${editor.status.text}</div></div>`}
         </div>
-        ${!noSave && html`<${SaveBar} s=${editor}/>`}
+        ${!noSave && html`<${SaveBar} s=${editor} tab=${tab}/>`}
       </section>
     </main>
     <${Details} open=${details} onClose=${() => setDetails(false)}/>

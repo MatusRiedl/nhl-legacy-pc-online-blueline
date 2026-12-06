@@ -88,6 +88,27 @@ def idle(ed):
     wait(lambda: calm() and (time.sleep(0.05) or calm()))
 
 
+def read_roster(ed, upd, seconds=120):
+    """The team tabs open and read the picked roster. Under load the scan can pick it after the first opened(), so
+    opened() is said again until a read starts; a roster that is not read says why."""
+    def read():
+        if ed.snap is not None:
+            return True
+        with ed.lock:
+            idle_now = not ed.busy and ed.after_busy is None
+        if idle_now and ed.status[1] == 'bad':
+            return True
+        if idle_now and not upd.scanning:
+            ed.opened()
+        return False
+    try:
+        wait(read, seconds)
+    except AssertionError:
+        pass
+    idle(ed)
+    assert ed.snap is not None, f"not read: status {ed.status}, slot {ed.slot}, scanning {upd.scanning}"
+
+
 def test_the_update_tab_lists_the_roster_and_says_nothing_about_other_versions(app):
     _host, upd, _ed, _uni, _sd = app
     s = upd.snapshot()
@@ -124,9 +145,7 @@ def test_the_roster_card_counts_the_ten_rosters_the_game_lists(app):
 
 def test_editor_shows_teams_and_a_card_and_applies_an_edit(app):
     host, upd, ed, _uni, _sd = app
-    ed.opened()
-    wait(lambda: ed.snap is not None)   # under load the scan may not have started the read when idle() first looks
-    idle(ed)
+    read_roster(ed, upd)
     s = ed.snapshot()
     json.dumps(s)
     assert s['loaded'] and s['league'] == 'NHL' and s['rows']

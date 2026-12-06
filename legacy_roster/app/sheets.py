@@ -44,6 +44,13 @@ class SheetsController:
     def changed(self):
         self.host.changed(SLICE)
 
+    def roster_done(self):
+        """The roster was saved, or another one is shown (the editor says so, under its lock): Take back is over."""
+        with self.lock:
+            if self.taken is not None:
+                self.taken = None
+                self.changed()
+
     # --- export ------------------------------------------------------------------------------------------------
     def _export_why(self):
         ed = self.editor
@@ -297,6 +304,7 @@ class SheetsController:
         else:
             summary = "Nothing changed: every cell is as the roster has it."
         return {'source': pv['source'], 'summary': summary, 'groups': groups,
+                'stale': plan.stale if n or plan.refused else '',
                 'notes': plan.notes[:PREVIEW_LINES], 'problems': plan.problems[:PREVIEW_LINES],
                 'problems_note': ("With these changes the roster does not pass the safety checks: Save will refuse it "
                                   "until they are put right." if plan.problems else ''),

@@ -452,6 +452,13 @@ What each answer means:
 
 ## Ideas (not planned yet)
 
+- **Spreadsheets, next parts** (1.01.0 has players, ratings, contracts, team names, lines and strategy): an Equipment sheet; team
+  colours, arena and the custom kit on the Teams sheet; a check per row (a short code of the row as exported) so a cell an old file
+  still holds can be told from one the player typed (today the whole file is marked older and the preview says so).
+- **Team Packs on the port 1.0.4+** (the launcher's own way to add teams and leagues; docs/notes/spreadsheets-idea.md): a
+  spreadsheet could make one. Six of our patch's swapped functions are the port's Team Pack hooks, so packs may not work fully while
+  our patch is on (docs/notes/native-105.md).
+
 - Each DEL club's own centre ice: a game-patch entry can do it, and the 14 pictures are already in the look pack. Left out by the
   owner on 2026-11-01 ("not important"). The six words are in docs/notes/lab-round-58.md; they have never been played.
 - Grow the player table (needs an in-game test) so junior depth is not skipped.
@@ -477,6 +484,12 @@ What each answer means:
   careers and pictures (as a "Puck Peak" mod) can work; the game patch almost certainly cannot (its code is already
   translated into the program); no online play. Probe, folder map and the planned steps: docs/notes/native-port.md.
 
+
+## Checks of 1.01.0 (2026-12-06; spreadsheets, port 1.0.5)
+
+- **Release gate:** the owner exports a roster, changes a few cells in real Excel, saves, and imports it: the preview must list
+  exactly those cells (none on the dev PC). That saved file (no personal data) becomes a test fixture.
+- Port 1.0.5 (docs/notes/native-105.md section 9): a normal roster with both 32-team modes off, an EU install, a team pack.
 
 ## Checks of 1.00.0 (2026-11-26; Jokerit and Jukurit, docs/notes/liiga-jokerit-jukurit.md)
 

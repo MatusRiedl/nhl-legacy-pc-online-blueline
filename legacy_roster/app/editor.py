@@ -212,7 +212,7 @@ class EditorController:
             self.slot = slot
             if source != self.source:       # another roster, or the file changed (an update, the game, a save here)
                 self.source, self.view, self.pictures = source, None, None
-                self.session, self.session_teams = set(), set()
+                self._session_done()
                 self.name_touched = False
                 self.player, self.card_open, self.found, self.query = None, False, None, ''
                 self.pending_photo = None
@@ -1398,7 +1398,8 @@ class EditorController:
                                      "Load > Rosters.") if changed else "Nothing to save: the roster is the same.",
                                     'good')
                     self._picture_status(art, later_, look_teams)
-                    self.session, self.session_teams, self.source = set(), set(), None       # read it again
+                    self._session_done()
+                    self.source = None                          # read it again
                     self.name_touched = False
                     self.after_busy = self._rescan
                 self._work("Saving...", job, done)
@@ -1469,7 +1470,8 @@ class EditorController:
                                  + ". In the game: start it; if it is not the roster in use, Customize > Save/Load/"
                                  "Delete > Load > Rosters.") if not r.unchanged else
                                 "Nothing to save: the roster is the same.", 'good')
-                self.session, self.session_teams, self.source = set(), set(), None      # read it again
+                self._session_done()
+                self.source = None                              # read it again
                 self.name_touched = False
                 self.after_busy = self._rescan
             else:
@@ -1522,10 +1524,18 @@ class EditorController:
         """After "Save as a new roster" (under the lock): Setup picks the new roster and the team tabs open it, so this
         visit's edits count as saved and the next ones go into it (before, the old roster stayed open and its Save bar said
         "1 not saved yet" for good: a tester, 2026-10-28)."""
-        self.session, self.session_teams, self.source = set(), set(), None
+        self._session_done()
+        self.source = None
         self.name_touched = False
         self.next_note = self.status        # "Saved as ..." stays on the line when the new roster shows
         self.after_busy = lambda: self._rescan(pick=folder)
+
+    def _session_done(self):
+        """This visit's edits count as saved, or another roster is shown (under the lock): the Save bar counts from
+        nothing again and a spreadsheet import can no longer be taken back (My edits removes edits from now on)."""
+        self.session, self.session_teams = set(), set()
+        if self.sheets is not None:
+            self.sheets.roster_done()
 
     def _rescan(self, pick=None):
         """The Update tab lists the rosters again (a new one, a new time); the editor reads the saved one again, or
