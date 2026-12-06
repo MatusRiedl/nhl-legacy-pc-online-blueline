@@ -869,7 +869,7 @@ def update(save_folder, source_folder=None, steps=ALL_STEPS, name=None, progress
     targets = sorted(set(targets or [source.title_id]), key=lambda t: (t != source.title_id, t))
     host = art_rpcs3 or rpcs3
     if getattr(host, 'native', False):
-        targets = [savedata.NATIVE_TITLE]   # the one version the port runs
+        targets = [host.title]          # the one version the port runs (its saves' title: BLES02153 on a European install)
     if game_patch is None:              # as RPCS3 is
         stale = [t for t in targets if t in patchinstall.stale_titles(rpcs3)]
         if stale and rpcs3.native and rpcs3.patchable:      # the port was updated to a build the pack has a file for
@@ -880,7 +880,7 @@ def update(save_folder, source_folder=None, steps=ALL_STEPS, name=None, progress
             raise L.LayoutError(f"Your {' and '.join(savedata.region(t) for t in stale)} game has update 1.01, and the "
                                 "game patch in RPCS3 was made before this program knew it. Press Patch again in Game "
                                 "patch, then update.")
-        on = [t for t in targets if t in patchinstall.patched_titles(rpcs3)]
+        on = [t for t in targets if t in patchinstall.thirty_two(rpcs3)]
         if on and len(on) != len(targets):
             off = [t for t in targets if t not in on]
             raise L.LayoutError(f"Your {' and '.join(savedata.region(t) for t in on)} game is patched for 32 teams, your "
@@ -995,7 +995,8 @@ def update(save_folder, source_folder=None, steps=ALL_STEPS, name=None, progress
     title = f"{saved[0].folder}_{stamp}"
     report = then("The list of changes could not be written", lambda: report_as(title))
     db_note = None
-    if game_patch and rpcs3 is not None and rpcs3.patchable:   # the patched game's db files carry its next seasons
+    if game_patch and rpcs3 is not None and rpcs3.patchable and (not rpcs3.native or patchinstall.patched_titles(rpcs3)):
+        # the patched game's db files carry its next seasons (the port's own 32 teams fits its db files itself)
         db_note = then("The game patch could not be brought up to date",
                        lambda: patchinstall.refresh_db(rpcs3, targets, result.data, say))
     art, look_teams = own_note, 0
@@ -1087,7 +1088,7 @@ def apply_names(rpcs3, source, title_id, targets=None, team_edits=None, say=prin
     if savedata.running_rpcs3():
         raise install.ArtError(f"{savedata.close_first()}: team names can only go in while the game is closed.")
     if rpcs3.native:                    # the port has one version, whatever a copied roster says
-        title_id, targets = savedata.NATIVE_TITLE, None
+        title_id, targets = rpcs3.title, None
     targets = list(targets or [title_id])
     names = names_of(source, team_edits)
     plainly = lambda line: say(line.removeprefix('Photos and logos: '))

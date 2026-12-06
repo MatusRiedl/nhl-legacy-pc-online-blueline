@@ -4,6 +4,7 @@ import os
 import shutil
 import struct
 import subprocess
+import types
 import zipfile
 
 import pytest
@@ -564,6 +565,162 @@ def test_a_port_updated_to_103_under_the_patch_is_patched_again(patched_port, po
     assert not (port / patchinstall.PORT_FILE).exists()
     patchinstall.install_patch(patched_port, [title], roster=b'roster', say=lambda line: None)
     assert patchinstall.state(patched_port)[title]['patched']
+
+
+def sfo_of(folder, title):
+    """A PARAM.SFO of game `title` in `folder` (the disc's PS3_GAME or the update's folder)."""
+    from legacy_roster.sfo import FMT_STRING, Sfo
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / 'PARAM.SFO').write_bytes(Sfo.new([('TITLE_ID', FMT_STRING, title.encode() + b'\0', 16)]).to_bytes())
+
+
+@pytest.mark.parametrize('where', ['disc', 'update'])
+def test_a_european_install_of_the_port_names_its_saves_bles(port, where):
+    """Port 1.0.4+ (#346): with the European disc or update the game runs as the European edition and names its saves
+    BLES02153xxxx (the launcher's save_title_id); its files stay in the one game folder."""
+    found = savedata.find_rpcs3(str(port))
+    assert found.title == 'BLUS31540' and found.games() == ['BLUS31540']
+    sfo_of(port / 'game' / 'PS3_GAME' if where == 'disc' else port / 'data' / 'update', 'BLES02153')
+    found = savedata.find_rpcs3(str(port))
+    assert found.title == 'BLES02153' and found.games() == ['BLES02153']
+    assert found.game_disc('BLES02153') == found.game_disc('BLUS31540') == str(port / 'game')
+    assert found.game_folder('BLES02153') == found.game_folder('BLUS31540')
+    assert [s.title_id for s in found.disc_slots()] == ['BLES02153']
+    assert list(patchinstall.state(found)) == ['BLES02153']
+
+
+def test_a_roster_saved_for_a_european_port_is_the_european_one(port, base_bytes, data):
+    sfo_of(port / 'game' / 'PS3_GAME', 'BLES02153')
+    found = savedata.find_rpcs3(str(port))
+    os.makedirs(found.savedata)
+    source = savedata.DiscSlot('BLES02153', str(port / 'game'))
+    source.read = lambda: base_bytes
+    done = pipeline.update(found.savedata, disc=source, steps=['nhl'], data=data, offline=True, rpcs3=found, targets=['BLUS31540'],
+                           name='On the European port')
+    assert done.slot.folder.startswith('BLES021530')
+    assert [s.folder for s in savedata.list_rosters(found.savedata)] == [done.slot.folder]
+
+
+TEAM32 = INI + "[game]\nteam32 = 1\nteam32_season = 2026\n"
+
+
+V105 = (0x6b1316e7, 0x1a787000)         # NHLLegacy.exe of port 1.0.5, the first build here with the launcher's own 32 teams
+
+
+def as_105(port, monkeypatch):
+    """The pretend install as port 1.0.5 (our patch is made for it: savedata.NATIVE_PATCHED)."""
+    build_of(port, *V105)
+
+
+def test_a_port_updated_to_105_under_the_patch_is_patched_again(patched_port, port, tmp_path):
+    """1.01.0: the pack gets 1.0.5's file, the four older ones as they were. A port patched on 1.0.3 and then updated to 1.0.5
+    reads stale, Patch again puts in 1.0.5's file."""
+    builds = [{'stamp': f'{s:08x}', 'image': f'{i:08x}', 'file': f'XINPUT1_4-{s:08x}.dll'}
+              for s, i in ((0x6ae7cb75, 0x1a657000), V101, V102, V103, V105)]
+    with zipfile.ZipFile(tmp_path / 'packs' / 'portpatch.zip', 'w') as z:
+        z.writestr('index.json', json.dumps({'version': '0.29', 'stamp': '6ae7cb75', 'image': '1a657000', 'builds': builds}))
+        z.writestr(patchinstall.PORT_FILE, b'for 1.0.0')
+        for b, body in zip(builds, (b'for 1.0.0', b'for 1.0.1', b'for 1.0.2', b'for 1.0.3', b'for 1.0.5')):
+            z.writestr(b['file'], body)
+    title = savedata.NATIVE_TITLE
+    build_of(port, *V103)
+    patchinstall.install_patch(patched_port, [title], roster=b'roster', say=lambda line: None)
+    assert (port / patchinstall.PORT_FILE).read_bytes() == b'for 1.0.3'
+    build_of(port, *V105)
+    assert savedata.find_rpcs3(str(port)).patchable
+    st = patchinstall.state(patched_port)[title]
+    assert st['stale'] and not st['patched']
+    patchinstall.install_patch(patched_port, [title], roster=b'roster', say=lambda line: None)
+    assert (port / patchinstall.PORT_FILE).read_bytes() == b'for 1.0.5'
+    st = patchinstall.state(patched_port)[title]
+    assert st['patched'] and not st['stale'] and st['version'] == '0.29'
+
+
+def test_the_launchers_own_32_teams_is_read_as_the_game_reads_it(tmp_path, monkeypatch):
+    """Port 1.0.5's "32 teams (Puck Peak)": [game] team32, an [env] NHL_TEAM32 over it, the environment over both."""
+    monkeypatch.delenv('NHL_TEAM32', raising=False)
+    monkeypatch.delenv('NHL_T32_SEASON', raising=False)
+    found = savedata.Native(str(fake_native(tmp_path / 'a')))
+    assert not found.team32 and found.team32_season == 2026
+    found = savedata.Native(str(fake_native(tmp_path / 'b', TEAM32.replace('2026', '2023'))))
+    assert found.team32 and found.team32_season == 2023
+    found = savedata.Native(str(fake_native(tmp_path / 'c', INI + "[env]\nNHL_TEAM32 = 1\n[game]\nteam32 = 0\n")))
+    assert found.team32
+    monkeypatch.setenv('NHL_TEAM32', '0')
+    assert not found.team32
+    monkeypatch.setenv('NHL_T32_SEASON', '1999')        # not offered: the game uses 2026-27
+    assert found.team32_season == 2026
+    monkeypatch.delenv('NHL_TEAM32')
+    assert found.team32
+    build_of(tmp_path / 'c', 0x6afcdb77, 0x1a634000)     # 1.0.3 does not read the key: a line left there is not on
+    assert not found.team32
+
+
+def test_the_launchers_own_32_teams_refuses_patch_and_makes_patch_rosters(patched_port, port, monkeypatch, base_bytes):
+    """Owner (2026-12-05): on 1.0.5 our patch with the launcher's 32 teams off. While it is on, Patch says to turn it off, and
+    updates make rosters for 32 teams (the port keeps a patch roster as it is; online needs our patch)."""
+    monkeypatch.delenv('NHL_TEAM32', raising=False)
+    title = savedata.NATIVE_TITLE
+    as_105(port, monkeypatch)
+    (port / 'nhl_settings.ini').write_text(TEAM32, encoding='utf-8')
+    st = patchinstall.state(patched_port)[title]
+    assert st['team32'] and not st['patched'] and st['season'] == 2026
+    assert patchinstall.thirty_two(patched_port) == [title] and patchinstall.patched_titles(patched_port) == []
+    with pytest.raises(patchinstall.PatchError, match='32 teams'):
+        patchinstall.install_patch(patched_port, [title], roster=b'roster', say=lambda line: None)
+    assert not (port / patchinstall.PORT_FILE).exists()
+
+    class Built(Exception):
+        pass
+    def build(src, data, steps, say, game_patch=False, **kw):
+        raise Built(game_patch, steps)
+    monkeypatch.setattr(pipeline, 'build', build)
+    os.makedirs(patched_port.savedata)
+    source = savedata.DiscSlot(title, str(port / 'game'))
+    source.read = lambda: b'roster'
+    with pytest.raises(Built) as built:
+        pipeline.update(patched_port.savedata, disc=source, steps=['nhl'], data=types.SimpleNamespace(), offline=True, rpcs3=patched_port,
+                        dry_run=True)
+    assert built.value.args[0] is True and 'ahl' in built.value.args[1]
+    (port / 'nhl_settings.ini').write_text(INI, encoding='utf-8')
+    source.read = lambda: base_bytes                    # a normal roster is looked at before it is built for the unpatched game
+    with pytest.raises(Built) as built:
+        pipeline.update(patched_port.savedata, disc=source, steps=['nhl'], data=types.SimpleNamespace(), offline=True, rpcs3=patched_port,
+                        dry_run=True)
+    assert built.value.args[0] is False
+
+
+def test_the_game_patch_tab_on_a_port_with_its_own_32_teams(window, port, monkeypatch):
+    from legacy_roster.app import texts as X
+    from .test_app import wait
+    monkeypatch.delenv('NHL_TEAM32', raising=False)
+    as_105(port, monkeypatch)
+    (port / 'nhl_settings.ini').write_text(TEAM32.replace('2026', '2024'), encoding='utf-8')
+    window.set_rpcs3(str(port))
+    wait(lambda: not window.scanning and window.rpcs3.patchable)
+    view = window.snapshot()['patch']
+    assert view['state']['text'].startswith("32 teams by NHL Legacy Native's launcher") and '2024-25' in view['state']['text']
+    assert view['state']['tone'] == 'amber' and view['buttons'] == [] and not view['patched']
+    assert window.patchable() == X.PATCH_TEAM32
+    window.patch_state[window.rpcs3.title].update(patched=True, version='0.29')     # our patch in as well
+    view = window.snapshot()['patch']
+    assert view['note'] == X.PATCH_TEAM32_BOTH and view['state']['tone'] == 'amber'
+    assert [b['label'] for b in view['buttons']] == ["Unpatch"]
+
+
+def test_unpatch_takes_our_patch_out_while_the_launchers_32_teams_is_on(patched_port, port, monkeypatch):
+    monkeypatch.delenv('NHL_TEAM32', raising=False)
+    title = savedata.NATIVE_TITLE
+    monkeypatch.setattr(savedata, 'NATIVE_NO_TEAM32', set())     # the pack's build reads the switch, as 1.0.5 does
+    patchinstall.install_patch(patched_port, [title], roster=b'roster', say=lambda line: None)
+    assert (port / patchinstall.PORT_FILE).exists()
+    (port / 'nhl_settings.ini').write_text(TEAM32, encoding='utf-8')
+    st = patchinstall.state(patched_port)[title]
+    assert st['patched'] and st['team32']
+    patchinstall.remove(patched_port, say=lambda line: None)
+    assert not (port / patchinstall.PORT_FILE).exists()
+    st = patchinstall.state(patched_port)[title]
+    assert not st['patched'] and st['team32'] and patchinstall.thirty_two(patched_port) == [title]
 
 
 def test_a_patch_file_put_in_before_0_98_0_counts_as_one_for_1_0_0():

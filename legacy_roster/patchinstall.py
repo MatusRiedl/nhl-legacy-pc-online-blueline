@@ -5,6 +5,7 @@
     set_online(rpcs3, titles, on)                  the online entry (our server's words) ticked or not, with or without the 32 teams
     refresh_db(rpcs3, titles, roster)              after a patched update: the db files hold that roster's calendars
     state(rpcs3) / patched_titles(rpcs3)           {title id: {'patched', 'version', 'game', 'stale', ...}} / the patched ones
+    thirty_two(rpcs3)                              the versions that play 32 teams (patched, or the port's own 32 teams)
     remove(rpcs3)                                  the Unpatch button (and Restore default)
 
 A patched game needs three things together (docs/GAME_PATCH.md):
@@ -61,6 +62,8 @@ PORT_LAUNCHER = "Close the NHL Legacy launcher first: the game patch can only be
 PORT_OTHER = ("This version of NHL Legacy Native is not the one the game patch was made for. It plays the game without the patch "
               "until the program has a patch for it.")
 PORT_NEWER = "NHL Legacy Native has a new version, and the game patch in it is for the old one."   # a build we have a file for
+PORT_TEAM32 = ("\"32 teams (Puck Peak)\" is on in NHL Legacy Native's launcher: it is its own copy of this game patch. Turn it off "
+               "in the launcher's settings, then press Patch.")
 
 
 class PatchError(RuntimeError):
@@ -404,6 +407,8 @@ def check(rpcs3, titles):
     """Raise PatchError, with what to do, when the patch cannot be put in now."""
     if rpcs3 is not None and rpcs3.native and not rpcs3.patchable:
         raise PatchError(PORT_OTHER)
+    if rpcs3 is not None and rpcs3.native and rpcs3.team32:     # two copies of the patch would swap the same functions twice
+        raise PatchError(PORT_TEAM32)
     if rpcs3 is None or not rpcs3.patchable:
         raise PatchError("The game patch needs RPCS3: pick the RPCS3 program (rpcs3.exe on Windows). A folder of saves "
                          "cannot take it.")
@@ -726,6 +731,14 @@ def patched_titles(rpcs3):
     return [t for t, s in state(rpcs3).items() if s['patched']]
 
 
+def thirty_two(rpcs3):
+    """The versions of the game that play 32 teams now, so a roster for them is a patch roster: patched by us, or on a port
+    the launcher's own "32 teams" (its copy of patch 0.29, which leaves a patch roster as it is)."""
+    if not _has_state(rpcs3):
+        return []
+    return [t for t, s in state(rpcs3).items() if s['patched'] or s.get('team32')]
+
+
 def stale_titles(rpcs3):
     """The versions of the game whose patch in `rpcs3` is not for the game version RPCS3 runs (a patch put in before
     this program knew update 1.01): Patch again. On a port: our patch file is in and its program is another build."""
@@ -761,7 +774,7 @@ def state(rpcs3):
     the bits the game's db description gives the player rights (gamepatch.meta_rights; None without one)}} for both
     versions of the game, on a port for the one it runs."""
     if rpcs3 is not None and rpcs3.native:
-        return {savedata.NATIVE_TITLE: _port_state(rpcs3)}
+        return {rpcs3.title: _port_state(rpcs3)}
     out = {}
     real = rpcs3 is not None and rpcs3.patchable
     text = _read_config(rpcs3) if real else ''
@@ -786,14 +799,15 @@ def state(rpcs3):
 
 def _port_state(rpcs3):
     """state's line for a port: our patch file and the db files together are the patch; 'stale' when the game's program is not
-    the build the file was made for."""
+    the build the file was made for. 'team32': the launcher's own 32 teams is on ('season' its autumn year)."""
     entry = _port_entry(rpcs3)
-    rights = installed_rights(rpcs3, savedata.NATIVE_TITLE)
+    rights = installed_rights(rpcs3, rpcs3.title)
     exe = savedata.exe_id(rpcs3.exe)
     fits = bool(entry and rpcs3.patchable and exe and _port_stamp(entry) == exe[0])     # a 1.0.0 file left under 1.0.1: stale
     return {'patched': bool(fits and rights), 'version': entry['source'].split(':')[1] if entry else None,
             'game': gamepatch.VERSIONS[-1], 'stale': bool(entry and not fits), 'intro': False, 'login': False,
-            'news': bool(entry), 'online': bool(entry), 'rights': rights if entry else None}
+            'news': bool(entry), 'online': bool(entry), 'rights': rights if entry else None,
+            'team32': rpcs3.team32, 'season': rpcs3.team32_season}
 
 
 def installed_rights(rpcs3, title):
@@ -829,7 +843,7 @@ def remove(rpcs3, say=print):
         if savedata.launcher_running(rpcs3):
             raise PatchError(PORT_LAUNCHER)
         install.move_entries('db/', install.ART_STORE, STORE)
-        n = install.remove_store(STORE, [rpcs3.game_folder(savedata.NATIVE_TITLE), rpcs3.folder])
+        n = install.remove_store(STORE, [rpcs3.game_folder(rpcs3.title), rpcs3.folder])
         native.settle(rpcs3, say)
         say("The game patch is out of NHL Legacy Native: the game is as it was. Rosters made for the patch open only with it.")
         return n

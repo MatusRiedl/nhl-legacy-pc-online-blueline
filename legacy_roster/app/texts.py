@@ -123,6 +123,8 @@ PATCH_ASK = ["This patches the game in RPCS3 (every version you have) for 32 tea
 PATCH_ASK_NATIVE = ["This patches NHL Legacy Native for 32 teams and the year 2026. It adds one small file next to NHLLegacy.exe: "
                     "the game's own files are not changed.",
                     *PATCH_ASK[1:3],
+                    "Team packs of the launcher (new leagues) may not all work while this patch is in: the launcher's own "
+                    "\"32 teams\" changes some of the same parts of the game.",
                     "Unpatch (in step 2) takes it out again. The game and its launcher must be closed for both."]
 UNPATCH_ASK = ["This takes the game patch out of RPCS3: the game is as it was.",
                "Rosters made for the patch, and Season and Be a GM saves started with it, do not open without it. "
@@ -134,6 +136,21 @@ MISFIT_VERSION = ("Made for another version of the game patch: the patched game 
                   "\"damaged\"). Update it to make it fit.")
 MISFIT_STALE = ("Your game has update 1.01, and the game patch in RPCS3 is from before this program knew it. Press "
                 "Patch again in Game patch.")
+PATCH_TEAM32 = ("\"32 teams (Puck Peak)\" is on in NHL Legacy Native's launcher: its own copy of this game patch. To use this "
+                "program's patch instead (online play needs it), turn it off in the launcher's settings, then press Patch.")
+PATCH_TEAM32_BOTH = ("\"32 teams (Puck Peak)\" is on in NHL Legacy Native's launcher too. Turn it off in the launcher's settings: "
+                     "this program's patch already plays 32 teams.")
+
+
+def team32_alone(season):
+    """The Game patch tab's line when the port's launcher plays 32 teams with its own copy of the patch."""
+    text = "32 teams by NHL Legacy Native's launcher (\"32 teams (Puck Peak)\"). Updates make rosters for 32 teams."
+    if season != 2026:
+        text += (f" Its \"32 teams: season\" is {season}-{(season + 1) % 100:02d}: set it to 2026-27, the season the rosters "
+                 "this program makes are for.")
+    return text
+
+
 MISFIT_PORT = ("NHL Legacy Native has changed, and the game patch does not fit this version yet. Press Unpatch in Game patch, "
                "then update this roster.")
 MISFIT_PORT_AGAIN = ("NHL Legacy Native has a new version, and the game patch in it is for the old one. Press Patch again in "
@@ -200,6 +217,9 @@ _ON_THE_PORT = {
         "other rosters as damaged: update one of them first.",
         "Start a new Season, Be a GM or Be a Pro after patching. Saves started with the patch need it to go on.",
         "Online play needs the patch here: it is what lets NHL Legacy Native play online, also with RPCS3 players.",
+        "Team packs of the launcher (new leagues) may not all work while the patch is in.",
+        "The launcher's own \"32 teams (Puck Peak)\" is a copy of this patch: keep it off while this patch is in. With it on "
+        "and this patch out, updates make rosters for 32 teams too.",
     ],
     "Unpatch": [
         "Unpatch takes it all out: the game is as it was. Rosters marked \"32 teams\" and saves started with the patch "

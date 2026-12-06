@@ -582,6 +582,8 @@ class UpdateController:
                 return X.MISFIT_STALE
             return X.MISFIT_PORT_AGAIN if self.rpcs3.patchable else X.MISFIT_PORT
         patched, made = s.title_id in self._patched(), s.folder in self.patch_rosters
+        if not patched and s.title_id in self._thirty_two():
+            return None                 # the launcher's own 32 teams: it converts a normal roster as it loads, keeps a patch roster
         if patched and made:
             game, own = self.patch_state.get(s.title_id, {}).get('rights'), self.roster_rights.get(s.folder)
             return X.MISFIT_VERSION if game and own and game != own else None
@@ -749,6 +751,8 @@ class UpdateController:
             return X.PATCH_NATIVE
         if not self.versions:
             return X.PATCH_NEEDS_GAME
+        if self._team32() == 'alone':
+            return X.PATCH_TEAM32
         return None                     # RPCS3 running: Patch / Unpatch say so when pressed
 
     def patch(self):
@@ -842,6 +846,19 @@ class UpdateController:
     def _patched(self):
         """The versions patched now (title ids)."""
         return [t for t, st in self.patch_state.items() if st.get('patched')]
+
+    def _thirty_two(self):
+        """The versions that play 32 teams now: patched, or a port with its launcher's own 32 teams on (patchinstall.thirty_two)."""
+        return [t for t, st in self.patch_state.items() if st.get('patched') or st.get('team32')]
+
+    def _team32(self):
+        """The port's own 32 teams: None when off (or not a port), else 'alone' (our patch is not in) or 'both'."""
+        if self.rpcs3 is None or not self.rpcs3.native:
+            return None
+        on = [st for st in self.patch_state.values() if st.get('team32')]
+        if not on:
+            return None
+        return 'both' if any(st.get('patched') or st.get('stale') for st in on) else 'alone'
 
     def unpatch(self):
         """Step 2's Unpatch button: the game patch out of RPCS3, after a question."""
@@ -1593,14 +1610,17 @@ class UpdateController:
         port = why == X.PATCH_NATIVE
         native_host = self.rpcs3 is not None and self.rpcs3.native
         left = port and any(st.get('stale') for st in self.patch_state.values())    # only Unpatch: the port changed under the patch
-        off = (port and not left) or why == X.PATCH_NEEDS_RPCS3
+        team32 = self._team32()
+        off = (port and not left) or why in (X.PATCH_NEEDS_RPCS3, X.PATCH_TEAM32)
         patched = [t for t, st in self.patch_state.items() if st.get('patched') or st.get('stale')] \
             if not off else []                              # stale: patched before update 1.01 was known
         old = [t for t in patched if self.patch_state[t].get('version') != gamepatch.TEAMS_VERSION
                or self.patch_state[t].get('stale')]
         missing = [t for t in self.versions if t not in patched]
         free = not self.busy and not self.scanning and (why is None or left)
-        if off or left:
+        if team32 == 'alone':           # the launcher's own copy of the patch plays 32 teams: updates follow it
+            state = {'text': X.team32_alone(self._season()), 'tone': 'good' if self._season() == 2026 else 'amber'}
+        elif off or left:
             state = {'text': why, 'tone': 'amber' if left else 'muted'}
         elif patched:
             state = {'text': X.patch_state(self.patch_state, old, missing), 'tone': 'amber' if old or missing else 'good'}
@@ -1623,7 +1643,9 @@ class UpdateController:
             if patched:
                 buttons.append({'label': "Unpatch", 'call': 'unpatch', 'enabled': free, 'kind': 'gold-line'})
         switch = not self.busy and not off
-        note = None if off else why
+        note = X.PATCH_TEAM32_BOTH if team32 == 'both' else None if off else why
+        if team32 == 'both':
+            state = {'text': state['text'], 'tone': 'amber'}
         return {'title': X.PATCH_TITLE, 'sub': X.PATCH_SUB, 'state': state,
                 'note': note,
                 'info': {'title': X.PATCH_INFO_TITLE,
@@ -1636,6 +1658,10 @@ class UpdateController:
                  {'key': S.NO_LOGIN, 'label': "No pop ups at start", 'tip': X.NO_LOGIN_TIP,
                   'on': self.no_login, 'enabled': switch}],
                 'buttons': buttons, 'patched': bool(patched), 'regions': [] if off else self._patch_regions(patched, old)}
+
+    def _season(self):
+        """The season the port's own 32 teams shows (patchinstall._port_state 'season')."""
+        return next((st.get('season') or 2026 for st in self.patch_state.values() if st.get('team32')), 2026)
 
     def _patch_export_view(self):
         """The Game patch tab in an export: no Patch / Unpatch (they change RPCS3); a box puts the patch into the export."""
@@ -1668,6 +1694,8 @@ class UpdateController:
                 state, tone = "Patched with an older patch: patch again", 'amber'
             elif t in patched:
                 state, tone = "Patched: 32 teams, the year 2026", 'good'
+            elif self.patch_state.get(t, {}).get('team32'):
+                state, tone = "32 teams by NHL Legacy Native's launcher", 'good'
             else:
                 state, tone = "Not patched", 'muted'
             rosters = [{'name': s.name, 'tag': "32 teams" if s.folder in self.patch_rosters else None,
@@ -1719,7 +1747,7 @@ class UpdateController:
         notes = {pipeline.NHL: X.NHL_NOTE,
                  pipeline.RATINGS: X.dated(sources.get('ratings_list')),
                  pipeline.NATIONAL: X.dated(sources.get('iihf')),
-                 pipeline.SCHEDULE: X.SCHEDULE_NOTE_PATCHED if self._patched() and not export else X.SCHEDULE_NOTE}
+                 pipeline.SCHEDULE: X.SCHEDULE_NOTE_PATCHED if self._thirty_two() and not export else X.SCHEDULE_NOTE}
         restorable = not export and not self.busy and not self.scanning
         rows = [{'key': k, 'title': pipeline.STEP_LABELS[k], 'sub': notes.get(k) or X.dated(sources.get(k)),
                  'warn': pipeline.left_out_note(self.pack, k), 'hint': None, 'on': self.steps[k],

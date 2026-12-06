@@ -403,12 +403,16 @@ class Rpcs3:
 NATIVE_EXE, NATIVE_LAUNCHER = 'NHLLegacy.exe', 'NHLLauncher.exe'
 NATIVE_INI = 'nhl_settings.ini'
 NATIVE_TITLE = 'BLUS31540'              # the port is built from the North American version's update 1.01
+NATIVE_EU = 'BLES02153'                 # the title of a European install's saves (port 1.0.4+, Native.title)
 NATIVE_MOD = 'Puck Peak'                # our mod: every file the program writes for the port is in it
 NATIVE_USER = '00000001'
 NATIVE_PATCHED = {(0x6ae7cb75, 0x1a657000),     # the builds of NHLLegacy.exe our patch file is made for (exe_id): 1.0.0,
                   (0x6af40f41, 0x1a614000),     # 1.0.1 (0.98.0),
                   (0x6af8ae19, 0x1a633000),     # 1.0.2 (0.98.2),
-                  (0x6afcdb77, 0x1a634000)}     # 1.0.3 (1.00.0)
+                  (0x6afcdb77, 0x1a634000),     # 1.0.3 (1.00.0),
+                  (0x6b1316e7, 0x1a787000)}     # 1.0.5 (1.01.0; 1.0.4 left out)
+NATIVE_NO_TEAM32 = {(0x6ae7cb75, 0x1a657000), (0x6af40f41, 0x1a614000), (0x6af8ae19, 0x1a633000), (0x6afcdb77, 0x1a634000)}
+                                        # builds before the launcher's own "32 teams" (1.0.0-1.0.3: the key is not read there)
 
 
 def read_ini(path):
@@ -478,6 +482,41 @@ class Native(Rpcs3):
         return exe_id(self.exe) in NATIVE_PATCHED
 
     @property
+    def title(self):
+        """The title id its saves carry: BLES02153 when the disc's or the update's PARAM.SFO is the European one (port 1.0.4+
+        runs as the European edition then and names its saves BLES02153xxxx; the launcher's save_title_id), else BLUS31540.
+        The game's files stay in the one game folder whatever it is (game_folder)."""
+        for sfo in (self.disc_folder, os.path.join(self.folder, 'data', 'update')):
+            if game_title_id(sfo) == NATIVE_EU:
+                return NATIVE_EU
+        return NATIVE_TITLE
+
+    def _team32_setting(self, key, env):
+        """A setting of the port's own 32 teams as the game reads it: the environment first, then nhl_settings.ini's [env]
+        entry, then its [game] entry (nhl_config.cpp)."""
+        ini = read_ini(self.ini)
+        for value in (os.environ.get(env), ini.get('env', {}).get(env), ini.get('game', {}).get(key)):
+            if value is not None:
+                return value.strip()
+        return None
+
+    @property
+    def team32(self):
+        """Is the launcher's own "32 teams (Puck Peak)" on (port 1.0.5: a copy of our game patch 0.29 that converts a
+        roster as it loads)? Only read: the program never changes it. Builds before 1.0.4 do not read the key
+        (`NATIVE_NO_TEAM32`): a line left there is not on."""
+        if exe_id(self.exe) in NATIVE_NO_TEAM32:
+            return False
+        return (self._team32_setting('team32', 'NHL_TEAM32') or '').startswith('1')
+
+    @property
+    def team32_season(self):
+        """The season the port's own 32 teams shows ("32 teams: season", the autumn year 2021-2026; 2026 when not set or not
+        offered)."""
+        value = self._team32_setting('team32_season', 'NHL_T32_SEASON') or ''
+        return int(value) if value.isdigit() and 2021 <= int(value) <= 2026 else 2026
+
+    @property
     def extra_savedata(self):
         """Rosters the launcher has put aside (its "Use roster" moves them to user/rosters/<name>): they come back, so the
         pictures they use are taken (art/install.scan_claims). Only read."""
@@ -506,10 +545,16 @@ class Native(Rpcs3):
         return os.path.isfile(os.path.join(self.folder, 'data', 'eboot.elf')) and os.path.isdir(self.update_folder())
 
     def games(self):
-        return [NATIVE_TITLE]
+        return [self.title]
+
+    def disc_slots(self):
+        """The one game the port runs, under the title its saves take (`title`)."""
+        disc = self.game_disc(self.title)
+        return [DiscSlot(self.title, disc)] if disc else []
 
     def game_disc(self, title_id):
-        if title_id != NATIVE_TITLE:
+        """The disc the launcher installed from; asked for by either title (the game folder is one)."""
+        if title_id not in (NATIVE_TITLE, self.title):
             return None
         for where in (self.disc_folder, self.picked.get(title_id)):
             if where and os.path.isdir(os.path.join(where, 'PS3_GAME')):
@@ -644,7 +689,7 @@ def _found_native(folder, games):
     found = Native(folder, games)
     if not found.installed():
         raise Rpcs3Error("NHL Legacy Native is not installed yet. Open NHLLauncher.exe, press Install, then pick it here.")
-    if not found.game_disc(NATIVE_TITLE) and not list_rosters(found.savedata):
+    if not found.game_disc(found.title) and not list_rosters(found.savedata):
         raise NoGameError("NHL Legacy Native was found, but its game folder is missing. Pick the game (its folder with "
                           "PS3_GAME) and the program starts from the game's own roster.", found)
     return found

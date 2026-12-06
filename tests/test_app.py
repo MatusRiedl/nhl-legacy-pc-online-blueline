@@ -1455,6 +1455,7 @@ def _tabs(app):
     office = OfficeController(host, ed)
     api = Api(host, upd, editor=ed, uniforms=uni, lines=ln, strategy=st, office=office)
     api.tab('roster')
+    wait(lambda: ed.snap is not None)   # under load the scan may not have started the read when idle() first looks
     idle(ed)
     return host, ed, uni, ln, st, office, api
 

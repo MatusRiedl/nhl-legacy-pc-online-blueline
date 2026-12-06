@@ -86,6 +86,17 @@ BUILDS = {
                      ps3_hle_call=0x1451a4e20),
         data=dict(vm_base=0x154d0d840, g_vm_ld_gate=0x154e688c0, g_vm_st_gate=0x15718e090, g_ww_hi=0x154e6889c,
                   tls_index=0x1598f81a8)),
+    # 1.0.5 (2026-12-06): the same lift; the port's own 32 teams, more leagues and Team Packs changed the functions we swap
+    # (so pair.py --swapped-may-differ --may-differ), the thread block 0x10 further on. Found by pair.py from 1.0.3's row:
+    # docs/notes/native-105.md. 1.0.4 is left out (replaced by 1.0.5 within days).
+    (0x6b1316e7, 0x1a787000): dict(
+        table=0x14429c20, code_end=0x1a62e4c, tramp_off=0x44c0,
+        helpers=dict(vm_read8=0x140010b90, vm_read16=0x1451905c0, vm_read32=0x1451516c0, vm_read64=0x1451560c0,
+                     vm_write8=0x1445d1b30, vm_write16=0x144e648e0, vm_write32=0x144e11c00, vm_write64=0x144e6dfe0,
+                     ppu_ww_note_st16=0x14518fd20, ps3_indirect_call=0x1445d1850, ppu_stdcx64=0x1445d1480,
+                     ps3_hle_call=0x1453b7270),
+        data=dict(vm_base=0x154e5bec0, g_vm_ld_gate=0x154fb7ec0, g_vm_st_gate=0x1572ddbe0, g_ww_hi=0x154fb7e9c,
+                  tls_index=0x159a47d08)),
 }
 
 

@@ -2,6 +2,7 @@
 (README.md "A new build of the port"). Reads both exes, writes nothing; needs capstone (`pip install capstone`).
 
     py -3.13 -B tools/native_patch/pair.py <known NHLLegacy.exe> <new NHLLegacy.exe> [--swap <work>/swap.json] [--every 40]
+        [--swapped-may-differ] [--may-differ <file with func_XXXXXXXX names>]
 
 It works only while the port translated the game the same way (the same function table, the same instructions in every
 lifted function); then only addresses moved. 1.0.1, 1.0.2 and 1.0.3 were such builds. It checks:
@@ -12,6 +13,9 @@ lifted function); then only addresses moved. 1.0.1, 1.0.2 and 1.0.3 were such bu
 - the helpers' own bodies are the same, and their thread-block offsets say `tramp_off`;
 - the console clock constant is in `.text` 5 times (`build.console_clock`, online).
 Anything else stops it: the port was translated again, and the patch needs a new lift ("From nothing" in README.md).
+`--swapped-may-differ`: the functions in `--swap` may differ (the port's own 32-team switch, 1.0.4+, added a first line to each:
+the DLL replaces them whole, so their bodies do not matter); `--may-differ`: so may the functions named in that file (the port's
+own post-lift hooks, its `nhl_hooks_data.py`). Such functions are listed, never used to pair addresses.
 At the end it prints the `BUILDS` row and the `savedata.NATIVE_PATCHED` entry."""
 import collections
 import json
@@ -144,6 +148,9 @@ def main():
     args = sys.argv[1:]
     every = int(args[args.index('--every') + 1]) if '--every' in args else 40
     swap = json.load(open(args[args.index('--swap') + 1])) if '--swap' in args else {'changed': [], 'new': []}
+    loose = set()                               # guest addresses that may differ
+    if '--may-differ' in args:
+        loose |= {int(m, 16) for m in re.findall(r'func_([0-9A-Fa-f]{8})', open(args[args.index('--may-differ') + 1]).read())}
     old, new = Exe(args[0]), Exe(args[1])
     known = build.BUILDS.get(old.id)
     if known is None:
@@ -160,6 +167,9 @@ def main():
     print(f'table {hits[0]:#x}: {len(nrows)} rows, the same guest addresses')
 
     wanted = {int(n[5:], 16) for n in swap['changed'] + swap['new']}
+    if '--swapped-may-differ' in args:
+        loose |= wanted
+    allowed = []
     look = sorted(set(range(0, len(orows), every)) | {i for i, (g, _) in enumerate(orows) if g in wanted})
     votes, seen, counts, bad = collections.defaultdict(collections.Counter), set(), collections.Counter(), []
     lifted_shifts = collections.Counter()
@@ -170,7 +180,10 @@ def main():
         seen.add(fo)
         pairs = same(old, new, fo, fn, lifted_shifts)
         swapped = orows[i][0] in wanted
-        if pairs is None:
+        if pairs is None and orows[i][0] in loose:
+            counts['different (may differ)'] += 1
+            allowed.append(orows[i][0])
+        elif pairs is None:
             counts['different'] += 1
             bad.append(orows[i][0])
         elif pairs == 'no pdata':
@@ -180,6 +193,8 @@ def main():
             for p, q in pairs:
                 votes[p][q] += 1
     print('functions', dict(counts))
+    if allowed:
+        print(f'  {len(allowed)} differ and may (not used for pairing):', ' '.join(f'{g:#x}' for g in sorted(allowed)))
     if bad:
         raise SystemExit('Different functions (guest): ' + ' '.join(hex(g) for g in bad[:20]) + ' ... Translated again.')
 

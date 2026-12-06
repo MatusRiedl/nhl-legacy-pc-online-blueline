@@ -554,10 +554,15 @@ def cmd_game_patch(args):
     for title, st in patchinstall.state(rpcs3).items():
         if st['online']:
             print(f"{savedata.region(title)}: online play is set up")
+        if st['patched'] and st.get('team32'):
+            print(patchinstall.PORT_TEAM32.split(':')[0] + " too: turn it off in the launcher's settings.")
         if st['patched']:
             extra = [what for what, on in (("the intro skipped", st['intro']), ("no pop-ups at start", st['login'])) if on]
             print(f"{savedata.region(title)}: patched for 32 teams and the year 2026 ({st['version']}, game "
                   f"{st['game']})" + (f", {', '.join(extra)}" if extra else ""))
+        elif st.get('team32'):
+            print(f"{savedata.region(title)}: 32 teams by NHL Legacy Native's launcher (its own copy of the patch, season "
+                  f"{st['season']}-{(st['season'] + 1) % 100:02d}): updates make rosters for 32 teams")
         elif st['stale'] and rpcs3.native and rpcs3.patchable:
             print(patchinstall.PORT_NEWER + " Run game-patch install again.")
         elif st['stale'] and rpcs3.native:
