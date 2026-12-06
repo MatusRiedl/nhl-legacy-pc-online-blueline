@@ -125,6 +125,7 @@ def test_the_roster_card_counts_the_ten_rosters_the_game_lists(app):
 def test_editor_shows_teams_and_a_card_and_applies_an_edit(app):
     host, upd, ed, _uni, _sd = app
     ed.opened()
+    wait(lambda: ed.snap is not None)   # under load the scan may not have started the read when idle() first looks
     idle(ed)
     s = ed.snapshot()
     json.dumps(s)

@@ -10,6 +10,7 @@ import threading
 from .. import layout as L
 from .. import lines as LN
 from .. import schema
+from ..editor import model
 from .editor import NO_ROSTER, RAIL
 
 SLICE = 'lines'
@@ -95,25 +96,7 @@ class LinesController:
     @staticmethod
     def _read(snap, team):
         """(slots, letters, players) of a team in the shown roster, or None when it cannot dress 20."""
-        R = snap.R
-        U = R.U
-        slots, letters, players = {}, {}, {}
-        for e in range(U.cur_rec):
-            if U.get(e, 'BSXd') != team:
-                continue
-            p = snap.players.get(R.link_to_pid.get(U.get(e, 'TWSX')))
-            if p is None:
-                continue
-            players[p.who] = {'name': p.name, 'pos': p.pos, 'ovr': p.ovr, 'num': U.get(e, 'tRVs'), 'shoots': p.shoots}
-            for name, tag in LN.S.items():
-                if U.get(e, tag):
-                    slots.setdefault(name, p.who)
-            if U.get(e, 'lcCm') in LN.LETTERS:
-                letters[p.who] = LN.LETTERS[U.get(e, 'lcCm')]
-        goalies = sum(1 for p in players.values() if p['pos'] == 'G')
-        if goalies < 2 or len(players) - goalies < 18:
-            return None
-        return slots, letters, players
+        return model.team_lines(snap, team)
 
     def close(self):
         with self.lock:
@@ -177,6 +160,15 @@ class LinesController:
 
     def roster_changed(self):
         with self.lock:
+            self.stale = True
+
+    def forget(self, teams):
+        """Drop the lines changed but not applied of `teams` (a spreadsheet import set theirs)."""
+        with self.lock:
+            for t in teams:
+                self.kept.pop(t, None)
+            if self.team in teams:
+                self.touched, self.picked = False, None
             self.stale = True
 
     def drafts(self):

@@ -42,13 +42,11 @@ ROSTER_FILE = ("These tabs show the roster file the export starts from. Your edi
                "export (Update tab); the file itself is not changed.")
 PHOTO_PICKED = "Press Apply to keep the photo. It goes into the game when you press Save."
 NO_FACE = "No face found in this picture: pick a photo with the face near the top."
-PRO_TEAM = ("Be a Pro can pick him only on an NHL team (Be a NHL Pro) or a CHL club (Be a CHL Pro): put your pro on "
-            "one of those.")
+PRO_TEAM = C.PRO_TEAM
 UNSAVED_TITLE = "Not saved yet"
 UNSAVED_LINES = ["{n} not in the roster yet. The game reads only what is saved: Save puts {them} into the roster "
                  "(with RPCS3 closed).", "Your edits stay in My edits either way and go into every update."]
-LOOK_NOT_HERE = ("A created look is only for a player made in this program: the game keeps it on its own Create Player "
-                 "places. Pick a generic head or another player's face with Face of a player... instead.")
+LOOK_NOT_HERE = C.LOOK_NOT_HERE
 COUNTRIES = sorted(L.NAT_CODE)
 STYLE_CHOICES = {kind: [[n, ratings.style_choice(n, kind == 'G')] for n in numbers]
                  for kind, numbers in ratings.FREE_STYLES.items()}
@@ -96,6 +94,7 @@ class EditorController:
         self.looks_touched = set()      # slots whose jerseys / ice / kit the Jerseys tab changed since the last Save put
                                         # pictures in: a team set back to the game's own has no edit left to say so
         self.equipment = None           # the Equipment controller (app/equipment.py)
+        self.sheets = None              # the spreadsheet export / import (app/sheets.py), once there is one
         self.edits = edits.load()
         self.teams = edits.load_teams()
         pack = update.pack or {}
@@ -153,6 +152,8 @@ class EditorController:
     def changed(self):
         self.host.changed(SLICE)
         self.host.changed(RAIL)
+        if self.sheets is not None:     # its buttons follow the roster shown and the editor's work
+            self.sheets.changed()
 
     def set_status(self, text, tone='info'):
         self.status = (text, tone)
@@ -168,23 +169,16 @@ class EditorController:
 
     def edit_key(self, p):
         """The key an edit of `p` is stored under: his original name if he was renamed before."""
-        return p.who if p.who in self.edits else C.renamed(self.edits).get(p.who, p.who)
+        return C.edit_key(self.edits, p.who)
 
     def choices(self):
         """Team choices of the card: slot -> 'NHL · Boston Bruins' (and 'FA' -> Free agents)."""
-        snap = self.snap
-        out = {model.FREE_AGENTS: "Free agents"}
-        if snap is not None:
-            for t in range(len(snap.team_names)):
-                if t in snap.copies or not snap.team_names[t].strip():
-                    continue
-                out[t] = f"{snap.team_league[t]} · {snap.team_names[t]}"
-        return out
+        return model.team_choices(self.snap)
 
     @staticmethod
     def pro_team(team):
         """Can Be a Pro pick a player of `team` (lab rounds 44 / 46: NHL rosters and CHL juniors only)?"""
-        return isinstance(team, int) and (team in L.NHL_PRIMARY or team in L.CHL)
+        return C.pro_team(team)
 
     def _is_pro(self, p):
         """Is the card (player `p`, None for a new one) the player's own pro?"""
@@ -661,13 +655,7 @@ class EditorController:
                 'note': (", ".join(snap.team_name(t) for t in teams) or "Free agent")
                         + (f"   ·   OVR {p.ovr} (the game works out its own from the ratings and the type)" if p.ovr else "")
                         + ("   ·   you edited this player (not saved yet)" if key in self.session else ""),
-                'values': {'first': p.first, 'last': p.last, 'num': str(p.num), 'pos': p.pos, 'shoots': p.shoots,
-                           'birth': "%04d-%02d-%02d" % p.birth, 'country': p.country,
-                           'height': str(C.cm(p.height_in)), 'weight': str(C.kg(p.weight_lb)),
-                           'team': teams[0] if teams else model.FREE_AGENTS, 'ovr': str(p.ovr or ''),
-                           'style': '' if p.style is None else str(p.style),
-                           **{k: str(v) for k, v in p.face.items()}, 'look': p.look,
-                           'ratings': {a: str(p.ratings.get(a, '')) for a in labels}},
+                'values': C.typed(p),
                 'style_note': "" if p.style is None else "Edit Lines shows it next to his rating",
                 'face_note': self.face_note(p.face['head'], p), 'face_pick': self.face_pick,
                 'created': p.created, 'look_pick': self.look_pick, 'looks_left': self.looks_left(),
@@ -693,17 +681,12 @@ class EditorController:
             if problem:
                 self.set_status(problem, 'bad')
                 return 'error'
-            if values['look'] and p is not None and not p.created:
-                self.set_status(LOOK_NOT_HERE, 'bad')
-                return 'error'
-            if self._is_pro(p) and not self.pro_team(values['team']):
-                self.set_status(PRO_TEAM, 'bad')
+            refused = C.refusal(p, values, self._is_pro(p), self.snap.by_who)
+            if refused:
+                self.set_status(refused, 'bad')
                 return 'error'
             if p is None:                       # a new player
                 who, edit = C.new_player(values, self.pending_photo)
-                if self.snap.by_who.get(who):
-                    self.set_status("That player is in the roster already: edit him instead.", 'bad')
-                    return 'error'
                 edit.update(self.new_extra or {})
                 self.new_preset = self.new_extra = None
                 self.edits[who] = edit

@@ -3,6 +3,22 @@
 What changed in each version, for players. Developers: details in [AGENTS.md](AGENTS.md)
 ("Current state") and [docs/ROADMAP.md](docs/ROADMAP.md).
 
+## 1.01.0 (not released yet)
+
+**NHL Legacy Native 1.0.5.** The game patch (32 teams, the year 2026) now works on NHL Legacy Native 1.0.5. Press **Patch** in the
+Game patch tab (or **Patch again** if you patched an older version before updating). NHL Legacy Native 1.0.5 has a 32 Teams switch
+of its own in its launcher settings: Blueline's patch and that switch do the same thing, so use one of them. While the launcher's
+32 Teams is on, Blueline does not patch the game and makes 32-team rosters for it; turn it off before you press Patch. While
+Blueline's patch is on, Team Packs may not work fully. A European copy of NHL Legacy Native now finds its own rosters (not tried
+on a European copy yet: tell us how it works).
+
+**Rosters in Excel.** The Roster tab has two new buttons next to My edits. **Export to Excel** saves the roster as a workbook:
+players, skater and goalie ratings, contracts, team names, lines and strategies. Change what you want in Excel and save. **Import
+from Excel** shows every change first, and the cells it cannot take in red with the reason. **Apply** puts the changes into your
+edits, exactly as if you had typed them on the player card, and nothing goes into the roster until you press Save. **Take back
+import** undoes an import you applied; what you typed after it stays. Rename a custom team on the Teams sheet and move players
+there in the Players sheet's Team column to make a team of your own. A file saved as CSV files in a zip works too.
+
 ## 1.00.0 (2026-11-27)
 
 **NHL Legacy Native 1.0.3.** The game patch (32 teams, the year 2026) now works on the newest version of NHL Legacy Native too.

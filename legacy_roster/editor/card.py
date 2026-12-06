@@ -20,6 +20,48 @@ from ..art.portraits import person_key
 from . import model
 
 POSITIONS = ('C', 'LW', 'RW', 'D', 'G')
+PRO_TEAM = ("Be a Pro can pick him only on an NHL team (Be a NHL Pro) or a CHL club (Be a CHL Pro): put your pro on "
+            "one of those.")
+LOOK_NOT_HERE = ("A created look is only for a player made in this program: the game keeps it on its own Create Player "
+                 "places. Pick a generic head or another player's face with Face of a player... instead.")
+ALREADY_IN = "That player is in the roster already: edit him instead."
+
+
+def typed(p):
+    """The card's values of player `p` (model.Player) as the card shows them before anything is typed: texts, the team
+    (his first club or 'FA'), the face numbers, his look and his ratings under the card's labels. The Roster tab's card
+    and the spreadsheet import start from these, so a value left alone is never an edit."""
+    labels = model.GOALIE_ATTRIBUTES if p.pos == 'G' else model.SKATER_ATTRIBUTES
+    return {'first': p.first, 'last': p.last, 'num': str(p.num), 'pos': p.pos, 'shoots': p.shoots,
+            'birth': "%04d-%02d-%02d" % tuple(p.birth), 'country': p.country,
+            'height': str(cm(p.height_in)), 'weight': str(kg(p.weight_lb)),
+            'team': p.clubs[0] if p.clubs else model.FREE_AGENTS, 'ovr': str(p.ovr or ''),
+            'style': '' if p.style is None else str(p.style),
+            **{k: str(v) for k, v in (p.face or {}).items()}, 'look': p.look,
+            'ratings': {a: str(p.ratings.get(a, '')) for a in labels}}
+
+
+def edit_key(my_edits, who):
+    """The key an edit of the player shown as `who` is stored under: his original name if an edit renamed him."""
+    return who if who in my_edits else renamed(my_edits).get(who, who)
+
+
+def pro_team(team):
+    """Can Be a Pro pick a player of `team` (lab rounds 44 / 46: NHL rosters and CHL juniors only)?"""
+    return isinstance(team, int) and not isinstance(team, bool) and (team in L.NHL_PRIMARY or team in L.CHL)
+
+
+def refusal(p, values, pro, by_who=None):
+    """What stops a checked card (`values` of read()) of player `p` (None: a new player) from becoming an edit, or None:
+    a created look on a player the game did not make, the player's own pro off an NHL team / CHL club (`pro`: he is
+    the pro), a new player who is in the roster already (`by_who`: model.Snapshot.by_who)."""
+    if values.get('look') and p is not None and not p.created:
+        return LOOK_NOT_HERE
+    if pro and not pro_team(values['team']):
+        return PRO_TEAM
+    if p is None and by_who is not None and by_who.get(person_key(values['first'], values['last'], values['birth'])):
+        return ALREADY_IN
+    return None
 
 
 def cm(inches):

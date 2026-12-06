@@ -60,7 +60,9 @@ input[type=range] { accent-color: var(--accent-hi); }
 
 /* the Save bar */
 .card.savebar { flex-direction: row; align-items: center; gap: 10px; padding: 7px 12px; }
-.sb-roster { min-width: 0; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sb-roster { min-width: 72px; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.savebar .sheet-btn { flex: none; }
+.savebar .sheet-btn .short { display: none; }
 .savebar .name { flex: 0 1 220px; min-width: 120px; height: 32px; }
 .savebar .go { min-width: 150px; }
 .savebar .keycap { flex: none; font-size: 11px; }
@@ -394,6 +396,9 @@ table.mini tr.mine td { background: var(--row-sel); }
 @media (max-width: 1100px) {
   .upd-steps { grid-template-columns: 1fr; }
   .savebar .keycap { display: none; }
+  .savebar .sheet-btn .long { display: none; }
+  .savebar .sheet-btn .short { display: inline; }
+  .savebar .name { min-width: 76px; }
 }
 
 /* --- 768-line screens ---------------------------------------------------------------------------------------- */

@@ -482,11 +482,45 @@ function LookWindow({ m }) {
   <//>`;
 }
 
+// a spreadsheet's import (app/sheets.py): every change and every cell left out, before anything goes in
+function SheetsWindow({ sh }) {
+  const p = sh.preview;
+  if (!p) {
+    const r = sh.report;
+    return html`<${Modal} title=${r.title} onClose=${() => call('sheets_close')}
+        buttons=${html`<${Button} kind="pick" onClick=${() => call('sheets_close')}>Close<//>`}>
+      ${r.lines.map((l, i) => html`<p key=${i} class=${cls('sheet-line', l.tone)}>${l.text}</p>`)}
+    <//>`;
+  }
+  return html`<${Modal} title=${'Import ' + p.source} wide onClose=${() => call('sheets_close')}
+      buttons=${html`<${Button} kind="primary" disabled=${!p.apply.enabled} onClick=${() => call('sheets_apply')}>${p.apply.text}<//>
+        <${Button} onClick=${() => call('sheets_close')}>Cancel<//>`}>
+    <p class="small-note">${p.summary} Apply puts them into your edits; nothing goes into the roster until you press Save.</p>
+    ${p.problems_note && html`<p class="sheet-line bad">${p.problems_note}</p>`}
+    ${p.problems.map((t, i) => html`<p key=${'p' + i} class="sheet-line bad">${t}</p>`)}
+    ${p.notes.map((t, i) => html`<p key=${'n' + i} class="sheet-line info">${t}</p>`)}
+    <div class="list sheets-list">
+      ${p.groups.map((g) => html`<div key=${g.sheet} class="sheet-group">
+        <div class="sheet-head"><b>${g.sheet}</b>
+          <span class="faint">${g.count ? g.count + (g.count === 1 ? ' change' : ' changes') : ''}${g.count && g.refused_count ? ' · ' : ''}${g.refused_count ? g.refused_count + ' left out' : ''}</span></div>
+        ${g.refused.map((r, i) => html`<div key=${'r' + i} class="sheet-row refused">
+          <span class="at">${r.row ? 'Row ' + r.row : 'Sheet'}${r.column ? ', ' + r.column : ''}</span><span class="w">${r.why}</span></div>`)}
+        ${g.refused_more > 0 && html`<div class="sheet-row refused"><span class="w">... and ${g.refused_more} more left out</span></div>`}
+        ${g.changes.map((c, i) => html`<div key=${'c' + i} class="sheet-row">
+          <span class="at">Row ${c.row}</span><span class="w">${c.text}</span></div>`)}
+        ${g.more > 0 && html`<div class="sheet-row"><span class="w faint">... and ${g.more} more</span></div>`}
+      </div>`)}
+    </div>
+  <//>`;
+}
+
 // the windows, drawn once over every tab
 export function EditorModals({ s }) {
   const equipment = useSlice('equipment');
+  const sh = useSlice('sheets');
   const m = s && s.modal;
   return html`<${Fragment}>
+    ${sh && (sh.preview || sh.report) && html`<${SheetsWindow} sh=${sh}/>`}
     ${m && m.kind === 'team' && html`<${TeamWindow} key=${'team' + m.slot} m=${m}/>`}
     ${m && m.kind === 'edits' && html`<${EditsWindow} m=${m}/>`}
     ${m && m.kind === 'face' && html`<${FaceWindow} m=${m}/>`}
@@ -743,14 +777,30 @@ export function StrategyTab({ g }) {
 }
 
 // --- the Save bar under the team tabs (not the Calendar) -------------------------------------------------------------
+// Excel export / import of the whole roster (app/sheets.py); the page works without the slice
+function SheetButtons({ sh }) {
+  if (!sh) return null;
+  return html`<${Fragment}>
+    <${Button} className="sheet-btn" onClick=${() => call('sheets_export')} disabled=${!sh.export.enabled}
+      title=${sh.export.tip}><span class="long">Export to Excel</span><span class="short">Export</span><//>
+    <${Button} className="sheet-btn" onClick=${() => call('sheets_import')} disabled=${!sh.import.enabled}
+      title=${sh.import.tip}><span class="long">Import from Excel</span><span class="short">Import</span><//>
+    ${sh.take_back.enabled && html`<${Button} kind="gold-line" className="sheet-btn" onClick=${() => call('sheets_take_back')}
+      title=${sh.take_back.tip}><span class="long">Take back import</span><span class="short">Take back</span><//>`}
+  <//>`;
+}
+
 export function SaveBar({ s }) {
+  const sh = useSlice('sheets');
   if (!s || !s.roster) return null;
   if (s.save.file) return html`<div class="savebar card">
     <${Button} kind=${s.edits_count ? 'gold-line' : 'ghost'} onClick=${() => call('edits_open')}>My edits (${s.edits_count})<//>
+    <${SheetButtons} sh=${sh}/>
     <span class="sb-roster ambertext" style=${{ whiteSpace: 'normal' }} title=${s.roster.folder}>${s.save.file}</span>
   </div>`;
   return html`<div class="savebar card">
     <${Button} kind=${s.edits_count ? 'gold-line' : 'ghost'} onClick=${() => call('edits_open')}>My edits (${s.edits_count})<//>
+    <${SheetButtons} sh=${sh}/>
     <span class=${cls('sb-roster', s.unsaved ? 'ambertext' : 'faint')} title=${s.roster.name}>
       ${s.unsaved ? `${s.unsaved} not saved yet` : 'Everything saved'} · ${s.roster.name}</span>
     <span class="sp"></span>

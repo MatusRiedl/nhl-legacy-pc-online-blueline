@@ -112,6 +112,15 @@ class StrategyController:
         with self.lock:
             self.stale = True
 
+    def forget(self, teams):
+        """Drop the values changed but not applied of `teams` (a spreadsheet import set theirs)."""
+        with self.lock:
+            for t in teams:
+                self.kept.pop(t, None)
+            if self.team in teams and self.base is not None:
+                self.values = dict(self.base)
+            self.stale = True
+
     def drafts(self):
         """Teams with strategies changed but not applied."""
         with self.lock:

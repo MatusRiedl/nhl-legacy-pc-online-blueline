@@ -189,6 +189,52 @@ def apply_edits(raw, my_edits, team_edits, season_year, art=None):
                           team_edits=team_edits or None, game_patch=gamepatch.is_patch_roster(Roster(raw)), art=art)
 
 
+def team_choices(snap):
+    """The teams a player can be put on: {'FA': 'Free agents', slot: 'NHL · Boston Bruins'}, every named team but the
+    copies of NHL teams (the card's and the spreadsheet's Team)."""
+    out = {FREE_AGENTS: "Free agents"}
+    if snap is not None:
+        for t in range(len(snap.team_names)):
+            if t in snap.copies or not snap.team_names[t].strip():
+                continue
+            out[t] = f"{snap.team_league[t]} · {snap.team_names[t]}"
+    return out
+
+
+def team_lines(snap, team):
+    """(slots, letters, players) of `team` in the roster `snap` shows: {slot name (lines.S): person key}, {person key:
+    'C' | 'A'}, {person key: {'name', 'pos', 'ovr', 'num', 'shoots'}}; None when the team cannot dress 2 goalies and 18
+    skaters (the Lines tab and the spreadsheet's Lines)."""
+    return lines_of(snap, {team})[team]
+
+
+def lines_of(snap, teams):
+    """{team: team_lines(snap, team)} for every team in `teams`, in one pass over the roster's entries."""
+    from .. import lines as LN
+    R = snap.R
+    U = R.U
+    found = {t: ({}, {}, {}) for t in teams}
+    for e in range(U.cur_rec):
+        team = U.get(e, 'BSXd')
+        if team not in found:
+            continue
+        p = snap.players.get(R.link_to_pid.get(U.get(e, 'TWSX')))
+        if p is None:
+            continue
+        slots, letters, players = found[team]
+        players[p.who] = {'name': p.name, 'pos': p.pos, 'ovr': p.ovr, 'num': U.get(e, 'tRVs'), 'shoots': p.shoots}
+        for name, tag in LN.S.items():
+            if U.get(e, tag):
+                slots.setdefault(name, p.who)
+        if U.get(e, 'lcCm') in LN.LETTERS:
+            letters[p.who] = LN.LETTERS[U.get(e, 'lcCm')]
+    out = {}
+    for team, (slots, letters, players) in found.items():
+        goalies = sum(1 for p in players.values() if p['pos'] == 'G')
+        out[team] = None if goalies < 2 or len(players) - goalies < 18 else (slots, letters, players)
+    return out
+
+
 def club(teams, copies=None):
     """`teams` without national teams and copies of NHL teams (`copies`: Snapshot.copies; None: the community's)."""
     copies = L.MIRROR_OF if copies is None else copies

@@ -25,8 +25,9 @@ def _safe(method):
 class Api:
     def __init__(self, host, update, editor=None, uniforms=None, equipment=None, lines=None, strategy=None,
                  calendar=None, office=None, prospects=None, career=None, online=None, builtin=None, game=None,
-                 controls=None):
+                 controls=None, sheets=None):
         self._host, self._update, self._editor, self._uniforms = host, update, editor, uniforms
+        self._sheets = sheets
         self._equipment, self._lines, self._strategy = equipment, lines, strategy
         self._calendar, self._office, self._prospects = calendar, office, prospects
         self._career = career
@@ -585,6 +586,27 @@ class Api:
     @_safe
     def contract_reset(self):
         self._office.contract_reset()
+
+    # --- Spreadsheets (Roster tab) ---------------------------------------------------------------------------
+    @_safe
+    def sheets_export(self):
+        self._sheets.export()
+
+    @_safe
+    def sheets_import(self):
+        self._sheets.import_file()
+
+    @_safe
+    def sheets_apply(self):
+        self._sheets.apply()
+
+    @_safe
+    def sheets_take_back(self):
+        self._sheets.take_back()
+
+    @_safe
+    def sheets_close(self):
+        self._sheets.close()
 
     # --- Draft & Pro -------------------------------------------------------------------------------------
     @_safe

@@ -25,6 +25,7 @@ states (the tab they show in brackets):
     calendar   the Calendar tab for Edmonton (SHOT_DAY=YYYY-MM-DD: that day opened; SHOT_MODE=league: all games)
     office     the Front office tab for Edmonton
     contract   the Front office's contract window for its first player, the cap hit raised by $1M
+    sheets-preview  the Roster tab with an Excel import's preview: a few cells changed, two left out (in red)
     prospects  the Draft & Pro tab: next year's draft with three made-up prospects, the second on the card
     prospects-pro  the Draft & Pro tab: My pro, made and on the card
     prospects-make  the Draft & Pro tab's "Make a class..." window over the three prospects
@@ -88,13 +89,13 @@ STATES = ('none', 'setup', 'ready', 'patch', 'updating', 'done', 'details', 'fai
           'prospects-make', 'prospects-class', 'prospects-import', 'prospects-career', 'online', 'online-lobby',
           'online-ready', 'online-ingame', 'online-failed', 'online-mismatch', 'online-list', 'online-you', 'online-chat',
           'online-board', 'online-result', 'online-stats', 'online-box', 'export-roster', 'heads-up', 'builtin',
-          'builtin-setup', 'builtin-ready', 'controls')
+          'builtin-setup', 'builtin-ready', 'controls', 'sheets-preview')
 TEAM_STATES = {'roster': 'roster', 'editor': 'roster', 'equipment': 'roster', 'face': 'roster', 'jerseys': 'jerseys',
                'uniforms': 'jerseys', 'lines': 'lines', 'strategy': 'strategy', 'strategies': 'strategy',
                'calendar': 'calendar', 'office': 'office', 'contract': 'office', 'prospects': 'prospects',
                'prospects-pro': 'prospects', 'prospects-look': 'prospects', 'prospects-make': 'prospects', 'prospects-class': 'prospects',
                'prospects-import': 'prospects', 'prospects-career': 'prospects', 'export-roster': 'roster',
-               'heads-up': 'roster'}
+               'heads-up': 'roster', 'sheets-preview': 'roster'}
 # made-up players for the Draft & Pro pictures (no real person's name)
 SHOT_PROSPECTS = (('Aron', 'Halvik', 'C', 'SWE', 1), ('Jonah', 'Vale', 'D', 'CAN', 3), ('Marek', 'Doubrava', 'LW', 'CZE', 5))
 SCREEN_LINES, TASKBAR = 1080, 48    # the screen pretended (in the window's units) and its taskbar
@@ -299,6 +300,8 @@ def drive(args, c, work):
             other = next(t for t in ed.snap.teams_in('NHL') if t != team)
             ed.apply(dict(ed.snapshot()['card']['values'], team=str(other)))
             wait(lambda: not ed.busy and ed.after_busy is None)
+        if state == 'sheets-preview':   # an export changed as in Excel: a number, two ratings, a line; two cells refused
+            make_sheets_preview(c)
         if state == 'equipment':
             ed.equipment.open()
             wait(lambda: ed.equipment.loaded, 120)
@@ -563,6 +566,29 @@ def make_career(c):
         car.set('passing', min(careersave.HIGHEST, car.career.pro.ratings['passing'] + 3))
 
 
+def make_sheets_preview(c):
+    """The roster exported, a few cells changed as a player would in Excel, read back: the import's preview."""
+    from legacy_roster import layout as L
+    from legacy_roster.sheets import book as B, files as F
+    ed, sh = c['editor'], c['sheets']
+    tables = {t.name: t for t in B.export_tables(ed.snap, {}, 'shot')}
+
+    def put(sheet, who, header, value):
+        t = tables[sheet]
+        row = next(r for r in t.rows if r[0] == who)
+        row[t.headers.index(header)] = value
+
+    edm = [p for p in ed.snap.by_who.values() if p.clubs and p.clubs[0] == L.API_TO_SLOT['EDM']]
+    skaters = [p for p in edm if p.pos != 'G'][:3]
+    put(B.PLAYERS, skaters[0].pid, 'Number', 98 if skaters[0].num != 98 else 96)
+    put(B.SKATERS, skaters[0].pid, 'Passing', min(99, skaters[0].ratings['Passing'] + 2))
+    put(B.SKATERS, skaters[1].pid, 'Speed', max(40, skaters[1].ratings['Speed'] - 3))
+    put(B.SKATERS, skaters[2].pid, 'Passing', 120)                          # over the card's 99: left out
+    put(B.PLAYERS, skaters[1].pid, 'Team', 'Nowhere Wanderers')            # no such team: left out
+    sh.import_bytes(F.to_xlsx(list(tables.values())), 'Edmonton changes.xlsx')
+    wait(lambda: sh.preview is not None or sh.report is not None, 120)
+
+
 def controllers():
     from legacy_roster.app.builtin import BuiltinController
     from legacy_roster.app.calendar import CalendarController
@@ -576,6 +602,7 @@ def controllers():
     from legacy_roster.app.online import OnlineController
     from legacy_roster.app.prospects import ProspectsController
     from legacy_roster.app.season import SeasonSource
+    from legacy_roster.app.sheets import SheetsController
     from legacy_roster.app.strategy import StrategyController
     from legacy_roster.app.uniforms import UniformsController
     from legacy_roster.app.update import UpdateController
@@ -586,6 +613,7 @@ def controllers():
     uni = UniformsController(host, ed)
     eq = EquipmentController(host, ed)
     ln, st = LinesController(host, ed), StrategyController(host, ed)
+    sheets = SheetsController(host, ed)
     season = SeasonSource(ed)
     cal, office = CalendarController(host, ed, season), OfficeController(host, ed, season)
     car = CareerController(host, ed)
@@ -600,12 +628,13 @@ def controllers():
                            ('equipment', eq.snapshot), ('equip_pics', eq.pics_view), ('rail', ed.rail_view),
                            ('calendar', cal.snapshot), ('office', office.snapshot), ('contract', office.contract_snapshot),
                            ('prospects', pr.snapshot), ('career', car.snapshot), ('online', online.snapshot),
-                           ('emulator', builtin.snapshot), ('game', game.snapshot), ('controls', controls.snapshot)):
+                           ('emulator', builtin.snapshot), ('game', game.snapshot), ('controls', controls.snapshot),
+                           ('sheets', sheets.snapshot)):
         host.register(name, snapshot)
     upd.start_up()
     return host, {'host': host, 'update': upd, 'editor': ed, 'uniforms': uni, 'calendar': cal, 'office': office,
                   'prospects': pr, 'career': car, 'online': online, 'builtin': builtin, 'game': game,
-                  'controls': controls}
+                  'controls': controls, 'sheets': sheets}
 
 
 # a state whose rows are below the fold: the list of steps scrolled to its end once the page is drawn

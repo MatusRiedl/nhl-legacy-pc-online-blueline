@@ -243,6 +243,7 @@ def main(argv=None, after=None):
     from ..app.calendar import CalendarController
     from ..app.office import OfficeController
     from ..app.prospects import ProspectsController
+    from ..app.sheets import SheetsController
     from ..app.career import CareerController
     from ..app.online import OnlineController
     from ..app.builtin import BuiltinController
@@ -259,6 +260,7 @@ def main(argv=None, after=None):
     equipment = EquipmentController(host, editor)
     lines = LinesController(host, editor)
     strategy = StrategyController(host, editor)
+    sheets = SheetsController(host, editor)          # Roster tab: export / import a spreadsheet (a preview first)
     season = SeasonSource(editor)                    # the player's own Season / Be a GM save, read only
     calendar = CalendarController(host, editor, season)
     office = OfficeController(host, editor, season)
@@ -290,9 +292,10 @@ def main(argv=None, after=None):
     host.register('emulator', builtin.snapshot)
     host.register('game', game.snapshot)
     host.register('controls', controls.snapshot)
+    host.register('sheets', sheets.snapshot)
     host.follow('update', ('emulator', 'game', 'controls'))
     api = Api(host, update, editor, uniforms, equipment, lines, strategy, calendar, office, prospects, career, online,
-              builtin=builtin, game=game, controls=controls)
+              builtin=builtin, game=game, controls=controls, sheets=sheets)
     width, height, x, y = window_box(webview)
     blank = os.environ.get('LEGACY_ROSTER_FAIL') == 'blank' and not watchdog.retried()          # tools/start_stress.py
     page = 'missing.html' if blank else 'index.html'
