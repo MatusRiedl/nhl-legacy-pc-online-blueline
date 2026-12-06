@@ -26,6 +26,7 @@ states (the tab they show in brackets):
     office     the Front office tab for Edmonton
     contract   the Front office's contract window for its first player, the cap hit raised by $1M
     sheets-preview  the Roster tab with an Excel import's preview: a few cells changed, two left out (in red)
+                    (env SHOT_OLDER=1: the roster changed after the export, the older-file line)
     prospects  the Draft & Pro tab: next year's draft with three made-up prospects, the second on the card
     prospects-pro  the Draft & Pro tab: My pro, made and on the card
     prospects-make  the Draft & Pro tab's "Make a class..." window over the three prospects
@@ -585,6 +586,9 @@ def make_sheets_preview(c):
     put(B.SKATERS, skaters[1].pid, 'Speed', max(40, skaters[1].ratings['Speed'] - 3))
     put(B.SKATERS, skaters[2].pid, 'Passing', 120)                          # over the card's 99: left out
     put(B.PLAYERS, skaters[1].pid, 'Team', 'Nowhere Wanderers')            # no such team: left out
+    if os.environ.get('SHOT_OLDER'):    # the roster changes after the export: the preview says the file is older
+        edm_slot = str(L.API_TO_SLOT['EDM'])
+        ed.teams[edm_slot] = dict(ed.teams.get(edm_slot) or {}, full='Edmonton Oilers Test')
     sh.import_bytes(F.to_xlsx(list(tables.values())), 'Edmonton changes.xlsx')
     wait(lambda: sh.preview is not None or sh.report is not None, 120)
 
