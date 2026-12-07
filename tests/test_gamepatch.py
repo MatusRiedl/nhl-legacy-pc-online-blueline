@@ -81,7 +81,7 @@ def test_update_101_gets_the_same_patch_at_its_own_addresses():
         assert len(old[name]['Patch']) == len(new[name]['Patch'])
         for (kind, a, word), (kind_101, a_101, word_101) in zip(old[name]['Patch'], new[name]['Patch']):
             assert kind == kind_101 and a_101 == gamepatch.at(a, '01.01')
-            assert word == word_101 or kind == 'be32' and (a in gamepatch.VALUE_ADDRESSES or word >> 26 in (15, 16, 18, 24, 12))
+            assert word == word_101 or kind == 'be32' and (a in gamepatch.VALUE_ADDRESSES or word >> 26 in (15, 16, 18, 24, 12, 14))
     text = gamepatch.player_patch_text()
     assert "        BLES02153: [ 01.01 ]\n        BLUS31540: [ 01.01 ]" in text
     only_na = gamepatch.player_patch_text(['BLUS31540'])
@@ -157,7 +157,7 @@ def test_the_top_prospects_day_runs_only_with_its_teams():
     # The same tester's career, begun under 0.27 (docs/notes/crash-1baf18.md, lab round 65): its season already held the Top
     # Prospects game, and on its day the league built line-ups for keys -16 / -15 (the team getter's "none") and froze. The
     # cave in place of the game's bl runs the event only when the getter has a team, so Patch again mends a running career.
-    (addr, old, code, _), = gamepatch.STAGE_Z_CAVES
+    addr, old, code, _ = gamepatch.STAGE_Z_CAVES[0]
     assert (addr, old) in gamepatch.hooks() and old == 0x48000001 | (gamepatch.TP_EVENT_RUN - addr)   # the game's bl
     event = 0x7fff00b4                                                                                # r31: the event
     assert _run_tp(code, -16) == [(gamepatch.TP_TEAM, 0, 0, 0)]                                       # no teams: skipped
@@ -167,7 +167,28 @@ def test_the_top_prospects_day_runs_only_with_its_teams():
     assert gamepatch.at(addr, '01.01') == 0x29fdd8
     text = gamepatch.player_patch_text()
     assert text.count('calloc, 0x0029e9b8,') == 2 and text.count('calloc, 0x0029fdd8,') == 1   # EU / NA 1.00, 1.01
-    assert gamepatch.TEAMS_VERSION == '0.29'
+
+
+def test_the_entry_draft_career_keeps_its_clubs_cup_and_a_first_draft_of_32():
+    # 0.30 (lab round 67): a Be a Pro career of the Entry Draft start froze as it loaded (130 team keys for 127), then, once
+    # it loaded, crashed at its first NHL draft (no NHL season played, so the lottery's playoff order held junk). Every piece
+    # asks first that it is that career; the cup's copies go, the clubs and the cup stay.
+    assert gamepatch.TEAMS_VERSION == '0.30'
+    z = {addr: (old, code) for addr, old, code, _ in gamepatch.STAGE_Z_CAVES}
+    assert set(z) >= {0x2870d4, 0x458c4c, 0x221190, 0x163d6c}
+    assert dict((a, n) for a, _, n, _ in gamepatch.STAGE_Z)[0x27daac] == 0x40820070          # no copy teams
+    k = {addr: new for addr, _, new, _ in gamepatch.STAGE_K}
+    assert 0x3c4bd4 not in k and k[0x3c4bf0] == k[0x3c4c24] == k[0x3c4c54] == gamepatch.NOP   # the random order of all
+    cave = dict((addr, (old, code)) for addr, old, code, _ in gamepatch.STAGE_K_CAVES)
+    old, code = cave[0x3c4bd4]
+    assert old == 0x48000001 | (0x2724cc - 0x3c4bd4) & 0x3fffffc                             # the game's bl 0x2724cc
+    words = [w for w, _ in code]
+    assert words[:2] == [0x3d800027, 0x618c24cc] and gamepatch._li(3, 0) in words and gamepatch._li(3, 1) in words
+    assert (0x3c4bd4, old) in gamepatch.hooks() and gamepatch.at(0x3c4bd4, '01.01') == 0x3c60c4
+    ported = [w for w, _ in gamepatch.ported_code(code, '01.01')]
+    assert ported[:2] == [0x3d800027, 0x618c349c]                                            # 1.01's 0x27349c
+    text = gamepatch.player_patch_text()
+    assert text.count('calloc, 0x003c4bd4,') == 2 and text.count('calloc, 0x003c60c4,') == 1
 
 
 def test_only_the_games_own_years_move():
@@ -410,7 +431,8 @@ def test_the_32_team_entries_change_only_numbers_and_never_one_address_twice():
     assert set(gamepatch.OTHER_INSTRUCTIONS) <= set(k) | {a for a, *_ in gamepatch.STAGE_Q} | {a for a, *_ in gamepatch.YEAR_LABELS} \
         | {a for a, *_ in gamepatch.STAGE_U} | {a for a, *_ in gamepatch.INTRO} | {a for a, *_ in gamepatch.STAGE_X} \
         | {a for a, *_ in gamepatch.STAGE_Y} | {a for a, *_ in gamepatch.NEWS} | {a for a, *_ in gamepatch.STAGE_Z}
-    assert all(code[-1][0] == old for _, old, code, _ in gamepatch.STAGE_K_CAVES)   # each ends with the game's own word
+    assert all(code[-1][0] == old for at, old, code, _ in gamepatch.STAGE_K_CAVES   # each ends with the game's own word,
+               if at != 0x3c4bd4)                                     # but the first draft's test, which answers itself
     room = {addr: (old, new) for addr, old, new, _ in gamepatch.STAGE_S}     # data: a roster table's room, not code
     assert room == {a: (1291, schedule.PATCH_ROWS) for a in gamepatch.ROOM_WORDS} and set(room) <= set(gamepatch.DATA_WORDS)
     assert gamepatch.SAVE_SECTION == stock.SAVE_SIZE - 0x2C and gamepatch.CALENDAR_ROOM == stock.ROSTER_MAX['ihmS']
@@ -581,7 +603,7 @@ def test_the_team_lists_skip_switched_off_custom_slots():
     assert _walk(code, 236, own)[:3] == (gamepatch.LIST_END, 252, 0x8000)   # none left: the walk ends
     assert _walk(code, 252, own)[0] == gamepatch.LIST_END
     calls = _walk(code, 222, {222})[3]
-    assert set(calls) == set(gamepatch.SKIP_CALLS) - {gamepatch.TP_TEAM, gamepatch.TP_EVENT_RUN} and calls.count(0xdc86a0) == 1
+    assert set(calls) == set(list(gamepatch.SKIP_CALLS)[:12]) and calls.count(0xdc86a0) == 1   # the database calls (later stages add their own)
     assert calls[-2:] == [0xdc86a0, 0xdc4e84]                     # the result is read, then dropped
 
 

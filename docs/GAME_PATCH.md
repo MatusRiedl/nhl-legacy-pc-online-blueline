@@ -338,6 +338,14 @@ What the patch itself leaves open:
 - **A QMJHL junior whose Be a Pro career crashes while loading (round 61, open).** Quinn Kennedy (Halifax) crashes at
   `0x3b8ef4` with and without stage Z: a Be a Pro step reads an NHL team's lineup block (+0xcc0 / +0xeac) that holds
   garbage. Other pros load. Details in [notes/lab-round-61.md](notes/lab-round-61.md).
+  **Round 67 (2026-12-06): read.** A tester froze in the same place with Create a Pro and the NHL Entry Draft start. A pro on a
+  Memorial Cup club (Halifax by default, as Kennedy) gets four Memorial Cup copies: 130 career teams for 127 keys, so the last
+  CHL clubs fall onto Anaheim's key (75 players in a 40-place line-up block). Probes for a 0.30 "no copies" stage (30b-30e)
+  each met the next reader of the left-out cup and ended without a playable season; the fix options and their cost are in
+  [notes/lab-round-67.md](notes/lab-round-67.md).
+  **Fixed in patch 0.30 (2026-12-07):** in the Entry Draft career the cup clubs keep their own keys (no copies), they are dressed in
+  the cup (the phase test that read setting 0x53 = 0), and the first draft takes a random order of all 32 teams (the game's fixed
+  order had 30). Played on EU 1.01 through cup, draft, contract, save, reload and an NHL game.
 - **Smaller, no memory risk found:** `0x3bdd18` gives Seattle / Vegas Anaheim's staff tuning, `0x38fb94` team 29's
   computer-GM settings; StaffLogic's 30-loops `0x3bb500` / `0x3bb7a0`; WaiverBrain's claim list (30 words) overflows only
   if 31 teams claim one player; Vegas's rival is Vegas, Seattle / Vegas `artabbr` is EAS / WES.

@@ -5,6 +5,10 @@ What changed in each version, for players. Developers: details in [AGENTS.md](AG
 
 ## 1.01.0 (not released yet)
 
+**Be a Pro with the NHL Entry Draft start no longer freezes.** With the game patch, a pro who starts at the Memorial Cup froze
+while the career loaded. Game patch 0.30 fixes it: the cup, its four clubs and the draft stay, and the first draft now has all 32
+teams. Press **Patch again** in the Game patch tab, then start a new Be a Pro career (a career that already froze stays broken).
+
 **NHL Legacy Native 1.0.5.** The game patch (32 teams, the year 2026) now works on NHL Legacy Native 1.0.5. Press **Patch** in the
 Game patch tab (or **Patch again** if you patched an older version before updating). NHL Legacy Native 1.0.5 has a 32 Teams switch
 of its own in its launcher settings: Blueline's patch and that switch do the same thing, so use one of them. While the launcher's

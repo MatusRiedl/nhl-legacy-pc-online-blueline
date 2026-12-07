@@ -34,7 +34,7 @@ VERSIONS = ('01.00', '01.01')
 YEARS_LATER = 11                                         # 2015 -> 2026
 YEAR_ENTRY = "NHL Legacy year 2026 (test)"
 PATCH_VERSION = '0.9'                                    # 0.9: the Calendar screen's Home / Away marks
-TEAMS_VERSION = '0.29'                                   # 0.29: stage Z also skips the Top Prospects day's rosters (seasons made under 0.27); 0.28: stage Z also leaves out the Top Prospects game; 0.27: stage Z (Be a CHL Pro); 0.23: the roster's player rights in six bits, Vegas's too (lab round 42);
+TEAMS_VERSION = '0.30'                                   # 0.30: stage Z also mends Be a Pro's Entry Draft start (lab round 67); 0.29: stage Z also skips the Top Prospects day's rosters (seasons made under 0.27); 0.28: stage Z also leaves out the Top Prospects game; 0.27: stage Z (Be a CHL Pro); 0.23: the roster's player rights in six bits, Vegas's too (lab round 42);
 #                                                          0.24: the same words, the news entry (NEWS_ENTRY) ticked with them;
 #                                                          0.25: the same words, also for update 1.01;
 #                                                          0.26: the year entry 0.9 (the Calendar screen's marks)
@@ -647,7 +647,7 @@ STAGE_K_CAVES = (
     ], "draft lottery: round 1's picks 15 and 16 before the playoff teams' records"),
 )
 # Words that are another instruction, not the game's with a new number (tools/audit_patch.py shows both)
-OTHER_INSTRUCTIONS = (0x3c4bd4, 0x3c5a34, 0xdfee0, 0x40cb7c, 0x16320c, 0x3721a4, 0x402d24, 0x407960, 0x407964)
+OTHER_INSTRUCTIONS = (0x3c5a34, 0xdfee0, 0x40cb7c, 0x16320c, 0x3721a4, 0x402d24, 0x407960, 0x407964)
 
 # The game's description of its database (db/nhlng-meta.xml, in cacheboot.big on the disc). The game reads a loose copy in
 # its own folder (dev_hdd0/game/<id>/USRDIR/db, lab log) and takes the Season and Be a GM tables' rows from it (a Season
@@ -1118,6 +1118,257 @@ def _tp_cave():
 STAGE_Z_CAVES = ((0x29e9b8, 0x48122525, _tp_cave(),
                   "Top Prospects day: no rosters for teams a career does not have (bl 0x3c0edc only with a team)"),)
 
+# 0.30 (2026-12-07, lab round 67, docs/notes/lab-round-67.md): a Be a Pro career that starts at the NHL Entry Draft froze as
+# it loaded (crash (b), 1.01 0x3ba3e4). That start makes the Memorial Cup's teams as copies of the four clubs in keys
+# 62-65 (setting 0x3f = 62), which a patched career needs for Coachella Valley / Henderson: the career then had 130 team
+# keys for 127 and the pro's line-up read a player through a null pointer. Now the start makes no copies (0x27daac), the
+# cup league keeps the clubs' own keys (cave at 0x2870d4, as the game's own season-end CHL cup does), the pro's team is
+# found by mode 4 (0x458c4c) and the "which cup team is he on" query answers from the cup's list (0x221190), and the cup
+# clubs get their line-ups for the cup day although the start left the cup's phase (setting 0x53) at 0 (0x163d6c). Each
+# piece asks first that this is that career (setting 0x3f unset and setting 0x28 = 1, the Entry Draft start); every other
+# career and mode runs the game's own words. The clubs, the Memorial Cup and the start stay.
+DRAFT_START = dict(cupgroup=0x163b9c, lm=0x237e74, league=0x241118, draftstart=0x27206c, slotkey=0x23c270,
+                   registry=0x124200, setter=0x22b57c, getter=0x22b6e8, base=0x163bf0, mode3=0x221190, mode4=0x2211b4,
+                   query=0x220834, phase=0x2724a4, phasevalue=0x2723ec, bepro=0x163a2c)
+SKIP_CALLS.update({0x163b9c: "the Memorial Cup league's group", 0x237e74: "the league manager",
+                   0x241118: "a group's league", 0x27206c: "is this the Entry Draft start", 0x23c270: "a slot's key",
+                   0x124200: "a league registry entry", 0x22b57c: "set a setting", 0x22b6e8: "read a setting",
+                   0x163bf0: "setting 0x3f (-16 when unset)", 0x221190: "which cup team is he on (mode 3)",
+                   0x2211b4: "which team is he on (mode 4)", 0x220834: "the team query",
+                   0x2724a4: "the cup's phase test", 0x2723ec: "setting 0x53 (the cup's phase)",
+                   0x163a2c: "a Be a Pro mode"})
+SETTINGS, GAME_MODE = 0x21d915c, 0x2201f00              # the settings object's pointer (lis 0x21e; lwz -0x6ea4), the mode
+DRAFT_DATA = (SETTINGS, GAME_MODE)
+_BRANCH = {'b': 0x48000000, 'beq': 0x41820000, 'bne': 0x40820000, 'blt': 0x41800000, 'bge': 0x40800000,
+           'bgt': 0x41810000, 'ble': 0x40810000}
+BLR, MFLR0, MTLR0 = 0x4e800020, 0x7c0802a6, 0x7c0803a6
+
+
+def _xo(rs, ra, rb, xo):
+    return 31 << 26 | rs << 21 | ra << 16 | rb << 11 | xo << 1
+
+
+def _cmpw(ra, rb):
+    return _xo(0, ra, rb, 0)
+
+
+def _cmplwi(ra, value):
+    return 0x28000000 | ra << 16 | value & 0xffff
+
+
+def _slwi(ra, rs, n):
+    return 21 << 26 | rs << 21 | ra << 16 | n << 11 | (31 - n) << 1
+
+
+def _std(rs, disp, ra):
+    return 62 << 26 | rs << 21 | ra << 16 | disp & 0xfffc
+
+
+def _ld(rt, disp, ra):
+    return 58 << 26 | rt << 21 | ra << 16 | disp & 0xfffc
+
+
+def _assemble(code):
+    """Our words with branches as ('beq:label', what) and labels as plain strings; a label after the last word is the
+    jump back RPCS3 adds."""
+    at, labels = 0, {}
+    for item in code:
+        if isinstance(item, str):
+            labels[item] = at
+        else:
+            at += 4
+    at, out = 0, []
+    for item in code:
+        if isinstance(item, str):
+            continue
+        word, what = item
+        if isinstance(word, str):
+            kind, label = word.split(':')
+            off = labels[label] - at
+            word = _BRANCH[kind] | (off & (0x3fffffc if kind == 'b' else 0xfffc))
+        out.append((word, what))
+        at += 4
+    return out
+
+
+def _fn(name):
+    return _call(DRAFT_START[name])
+
+
+def _settings(rt):
+    return [(_addis(rt, 0, SETTINGS >> 16 if SETTINGS & 0x8000 == 0 else (SETTINGS >> 16) + 1), "lis: the settings pointer"),
+            (_addi(rt, rt, SETTINGS & 0xffff), f"addi: 0x{SETTINGS:x}"),
+            (_lwz(rt, 0, rt), "lwz: the settings object")]
+
+
+def _draft_career(no, out):
+    """Fall through when this is a career of the Entry Draft start whose cup has no copies (setting 0x3f unset, setting
+    0x28 = 1); else branch to `no`. `out` is a word in our frame for the setting."""
+    code = _fn('base') + [(_cmpwi(3, -16), "cmpwi r3,-16      setting 0x3f unset (no copy teams)?"),
+                          (f'bne:{no}', "bne               no: the game's own")]
+    code += _settings(3) + [(_cmpwi(3, 0), "cmpwi r3,0"), (f'beq:{no}', "beq"),
+                            (_li(5, 0), "li r5,0"), (_stw(5, out, 1), "stw r5,out(r1)"), (_li(4, 0x28), "li r4,0x28  the start"),
+                            (_addi(5, 1, out), "addi r5,r1,out"), (_li(6, 0), "li r6,0  group 0"), (_li(7, 0), "li r7,0"),
+                            (_li(8, 0), "li r8,0")] + _fn('getter')
+    code += [(_cmpwi(3, 0), "cmpwi r3,0        set?"), (f'beq:{no}', "beq"), (_lwz(3, out, 1), "lwz r3,out(r1)"),
+             (_cmpwi(3, 1), "cmpwi r3,1        the Entry Draft start?"), (f'bne:{no}', "bne")]
+    return code
+
+
+def _cup_keys_cave():
+    """At 0x2870d4 (li r3,1, a group's leagues built; r20 = the group): when the cup league of the Entry Draft start was
+    just built, its list holds the four clubs' slots: write their keys, as the game's own CHL cup at the season's end."""
+    saved = list(range(24, 32))
+    code = [(_std(1, -0x200, 1) | 1, "stdu r1,-0x200(r1)"), (MFLR0, "mflr r0"), (_std(0, 0x1b0, 1), "std r0,0x1b0(r1)")]
+    code += [(_std(r, 0x1c0 + 8 * k, 1), f"std r{r}") for k, r in enumerate(saved)]
+    code += _fn('cupgroup') + [(_ori(27, 3), "ori r27,r3,0      g = the cup's group"), (_cmpwi(3, 0), "cmpwi r3,0"),
+                               ('blt:out', "blt out           no cup"), (_cmpw(20, 27), "cmpw r20,r27"),
+                               ('blt:out', "blt out           a group before the cup's")]
+    code += _fn('lm') + [(_ori(4, 27), "ori r4,r27,0"), (_li(5, 0), "li r5,0")] + _fn('league')
+    code += [(_cmpwi(3, 0), "cmpwi r3,0"), ('beq:out', "beq out           no league"), (_ori(30, 3), "ori r30,r3,0  league"),
+             (_addi(29, 30, 0x10), "addi r29,r30,0x10  its list: count, keys at +4, flags at +0xf4"),
+             (_ori(3, 30), "ori r3,r30,0")] + _fn('draftstart')
+    code += [(_cmpwi(3, 0), "cmpwi r3,0"), ('beq:out', "beq out           another start"),
+             (_lwz(28, 0, 29), "lwz r28,0(r29)    n"), (_cmpwi(28, 1), "cmpwi r28,1"), ('blt:out', "blt out"),
+             (_cmpwi(28, 8), "cmpwi r28,8"), ('bgt:out', "bgt out"),
+             (_lwz(3, 0x1f4, 30), "lwz r3,0x1f4(r30)  the registry"), (_cmpwi(3, 0), "cmpwi r3,0"), ('beq:out', "beq out"),
+             (_li(27, 0), "li r27,0          i"),
+             'check',
+             (_slwi(4, 27, 2), "slwi r4,r27,2"), (_xo(4, 29, 4, 266), "add r4,r29,r4"), (_lwz(26, 4, 4), "lwz r26,4(r4)  slot"),
+             (_cmplwi(26, 128), "cmplwi r26,128"), ('blt:out', "blt out           keys already"),
+             (_li(3, 0), "li r3,0"), (_ori(4, 26), "ori r4,r26,0")] + _fn('slotkey')
+    code += [(_xo(3, 3, 0, 986), "extsw r3,r3"), (_slwi(4, 27, 2), "slwi r4,r27,2"), (_addi(6, 1, 0x100), "addi r6,r1,0x100"),
+             (_xo(3, 6, 4, 151), "stwx r3,r6,r4    keys[i]"), (_cmplwi(3, 126), "cmplwi r3,126"),
+             ('bge:out', "bge out           no key"), (_li(5, 0), "li r5,0          j"),
+             'dup',
+             (_cmpw(5, 27), "cmpw r5,r27"), ('bge:dupend', "bge dupend"), (_slwi(6, 5, 2), "slwi r6,r5,2"),
+             (_addi(7, 1, 0x100), "addi r7,r1,0x100"), (_xo(7, 7, 6, 23), "lwzx r7,r7,r6"), (_cmpw(7, 3), "cmpw r7,r3"),
+             ('beq:out', "beq out           a key twice"), (_addi(5, 5, 1), "addi r5,r5,1"), ('b:dup', "b dup"),
+             'dupend',
+             (_addi(27, 27, 1), "addi r27,r27,1"), (_cmpw(27, 28), "cmpw r27,r28"), ('blt:check', "blt check")]
+    code += _settings(26) + [(_li(27, 0), "li r27,0          i"),
+                             'apply',
+                             (_slwi(4, 27, 2), "slwi r4,r27,2"), (_xo(5, 29, 4, 266), "add r5,r29,r4"),
+                             (_addi(8, 1, 0x100), "addi r8,r1,0x100"), (_xo(25, 8, 4, 23), "lwzx r25,r8,r4  key"),
+                             (_stw(25, 4, 5), "stw r25,4(r5)     list[i] = key"),
+                             (_lwz(3, 0x1f4, 30), "lwz r3,0x1f4(r30)"), (_ori(4, 27), "ori r4,r27,0"),
+                             (_ori(5, 25), "ori r5,r25,0")] + _fn('registry')
+    code += [(_cmpwi(27, 0), "cmpwi r27,0"), ('bne:no15', "bne no15"), (_ori(3, 26), "ori r3,r26,0"),
+             (_li(4, 0x15), "li r4,0x15"), (_ori(5, 25), "ori r5,r25,0"), (_lwz(6, 4, 30), "lwz r6,4(r30)"),
+             (_lwz(7, 8, 30), "lwz r7,8(r30)"), (_xo(6, 6, 0, 986), "extsw r6,r6"), (_xo(7, 7, 0, 986), "extsw r7,r7")]
+    code += _fn('setter') + ['no15', (_slwi(4, 27, 2), "slwi r4,r27,2"), (_xo(5, 29, 4, 266), "add r5,r29,r4"),
+                             (_lwz(3, 0xf4, 5), "lwz r3,0xf4(r5)  flag"), (_cmpwi(3, 0), "cmpwi r3,0"), ('bne:next', "bne next"),
+                             (_ori(3, 26), "ori r3,r26,0"), (_li(4, 0x3d), "li r4,0x3d"), (_lwz(5, 0, 30), "lwz r5,0(r30)"),
+                             (_li(6, 0), "li r6,0"), (_li(7, 0), "li r7,0")]
+    code += _fn('setter') + [(_ori(3, 26), "ori r3,r26,0"), (_li(4, 0x3e), "li r4,0x3e"), (_ori(5, 25), "ori r5,r25,0"),
+                             (_li(6, 0), "li r6,0"), (_li(7, 0), "li r7,0")] + _fn('setter')
+    code += ['next', (_addi(27, 27, 1), "addi r27,r27,1"), (_cmpw(27, 28), "cmpw r27,r28"), ('blt:apply', "blt apply"),
+             'out']
+    code += [(_ld(r, 0x1c0 + 8 * k, 1), f"ld r{r}") for k, r in enumerate(saved)]
+    code += [(_ld(0, 0x1b0, 1), "ld r0,0x1b0(r1)"), (MTLR0, "mtlr r0"), (_addi(1, 1, 0x200), "addi r1,r1,0x200"),
+             (_li(3, 1), "li r3,1           the game's own")]
+    return _assemble(code)
+
+
+_FRAME, _OUT = 0x100, 0xa0
+
+
+def _frame_in():
+    return [(_std(1, -_FRAME, 1) | 1, "stdu r1,-0x100(r1)"), (MFLR0, "mflr r0"), (_std(0, 0xb0, 1), "std r0,0xb0(r1)"),
+            (_std(27, 0xb8, 1), "std r27"), (_std(28, 0xc0, 1), "std r28"), (_std(29, 0xc8, 1), "std r29"),
+            (_std(30, 0xd0, 1), "std r30"), (_ori(29, 3), "ori r29,r3,0  buf"), (_ori(30, 4), "ori r30,r4,0  player id")]
+
+
+def _frame_out():
+    return [(_ori(11, 3), "ori r11,r3,0"), (_ld(0, 0xb0, 1), "ld r0,0xb0(r1)"), (MTLR0, "mtlr r0"), (_ld(27, 0xb8, 1), "ld r27"),
+            (_ld(28, 0xc0, 1), "ld r28"), (_ld(29, 0xc8, 1), "ld r29"), (_ld(30, 0xd0, 1), "ld r30"),
+            (_addi(1, 1, _FRAME), "addi r1,r1,0x100"), (_ori(3, 11), "ori r3,r11,0")]
+
+
+def _pro_team_cave():
+    """In place of bl 0x221190 at 0x458c4c (the pro's team): in that career mode 4 (the pro on any team, as the CHL Pro start)."""
+    code = _frame_in() + _draft_career('game', _OUT)
+    code += [(_ori(3, 29), "ori r3,r29,0"), (_ori(4, 30), "ori r4,r30,0")] + _fn('mode4') + [('b:done', "b done"), 'game',
+                                                                                             (_ori(3, 29), "ori r3,r29,0"),
+                                                                                             (_ori(4, 30), "ori r4,r30,0")]
+    code += _fn('mode3') + ['done'] + _frame_out()
+    return _assemble(code)
+
+
+def _cup_team_cave():
+    """At 0x221190 (mode 3's entry: which cup team is this player on): in that career his team if it is in the cup's list,
+    else -1; otherwise the game's own mode 3."""
+    code = _frame_in() + _draft_career('game', _OUT) + [(_ori(3, 29), "ori r3,r29,0"), (_ori(4, 30), "ori r4,r30,0")]
+    code += _fn('mode4') + [(_ori(28, 3), "ori r28,r3,0  his team"), (_li(3, -1), "li r3,-1"), (_cmpwi(28, 0), "cmpwi r28,0"),
+                            ('blt:done', "blt done")]
+    code += _fn('cupgroup') + [(_ori(27, 3), "ori r27,r3,0"), (_li(3, -1), "li r3,-1"), (_cmpwi(27, 0), "cmpwi r27,0"),
+                               ('blt:done', "blt done")]
+    code += _fn('lm') + [(_ori(4, 27), "ori r4,r27,0"), (_li(5, 0), "li r5,0")] + _fn('league')
+    code += [(_ori(5, 3), "ori r5,r3,0  the cup league"), (_li(3, -1), "li r3,-1"), (_cmpwi(5, 0), "cmpwi r5,0"),
+             ('beq:done', "beq done"), (_lwz(6, 0x10, 5), "lwz r6,0x10(r5)  n"), (_cmpwi(6, 8), "cmpwi r6,8"),
+             ('bgt:done', "bgt done"), (_li(7, 0), "li r7,0  i"),
+             'loop',
+             (_cmpw(7, 6), "cmpw r7,r6"), ('bge:done', "bge done          not a cup team: -1"), (_slwi(8, 7, 2), "slwi r8,r7,2"),
+             (_xo(8, 5, 8, 266), "add r8,r5,r8"), (_lwz(9, 0x14, 8), "lwz r9,0x14(r8)  list[i]"), (_addi(7, 7, 1), "addi r7,r7,1"),
+             (_cmpw(9, 28), "cmpw r9,r28"), ('bne:loop', "bne loop"), (_ori(3, 28), "ori r3,r28,0  a cup team: his club"),
+             ('b:done', "b done"),
+             'game',
+             (_ori(3, 29), "ori r3,r29,0"), (_ori(4, 30), "ori r4,r30,0"), (_li(5, 3), "li r5,3")]
+    code += _fn('query') + ['done'] + _frame_out() + [(BLR, "blr               to mode 3's caller")]
+    return _assemble(code)
+
+
+def _cup_phase_cave():
+    """In place of bl 0x2724a4 at 0x163d6c (r3 = r28 = the league manager): the game's phase test first; on no, in a Be a
+    Pro career of the Entry Draft start whose cup phase (setting 0x53) is still 0, yes (the line-ups' own checks follow)."""
+    code = _fn('phase') + [(_cmpwi(3, 0), "cmpwi r3,0"), ('bne:out', "bne out           the game's yes"),
+                           (_std(1, -0x80, 1) | 1, "stdu r1,-0x80(r1)"),
+                           (_addis(3, 0, GAME_MODE >> 16), "lis: the game mode"), (0x60630000 | GAME_MODE & 0xffff, f"ori: 0x{GAME_MODE:x}"),
+                           (_lwz(3, 0, 3), "lwz r3,0(r3)      the mode")]
+    code += _fn('bepro') + [(_cmpwi(3, 0), "cmpwi r3,0"), ('beq:no', "beq no            not Be a Pro")]
+    code += _draft_career('no', 0x70) + [(_ori(3, 28), "ori r3,r28,0")] + _fn('phasevalue')
+    code += [(_cmpwi(3, 0), "cmpwi r3,0        phase still 0?"), ('bne:no', "bne no"), (_li(3, 1), "li r3,1"), ('b:pop', "b pop"),
+             'no', (_li(3, 0), "li r3,0"), 'pop', (_addi(1, 1, 0x80), "addi r1,r1,0x80"), 'out']
+    return _assemble(code)
+
+
+STAGE_Z += ((0x27daac, 0x40820040, 0x40820070, "Entry Draft start: no Memorial Cup copy teams (bne 0x27daec -> 0x27db1c)"),)
+STAGE_Z_CAVES += ((0x2870d4, 0x38600001, _cup_keys_cave(), "Entry Draft start: the Memorial Cup league keeps the clubs' keys"),
+                  (0x458c4c, 0x4bdc8545, _pro_team_cave(), "Entry Draft start: the pro's team by mode 4"),
+                  (0x221190, 0xf821ff91, _cup_team_cave(), "Entry Draft start: a cup team from the cup's list"),
+                  (0x163d6c, 0x4810e739, _cup_phase_cave(), "Entry Draft start: the cup clubs' line-ups on the cup day"))
+
+# 0.30, second part (lab round 67, 30s): that career's first NHL draft comes right after the Memorial Cup, with no NHL season
+# played. Stage K sent every draft to the lottery (0x3c4bd4 li r3,0), which orders the playoff teams by their results: with
+# none, round 1's and later rounds' orders held junk and the pick numbering (0x228a58) crashed (1.01 0x228b28, "Narrowing
+# error"). For this career the game's own first-draft path runs again (the test 0x2724cc), and its random order of all the
+# teams (`0x150` = 32 with stage K) is always taken: its three side doors to the fixed 2015 order of 30 are shut. Every other
+# draft is the lottery, as before.
+DRAFT_START['firstdraft'] = 0x2724cc
+SKIP_CALLS[0x2724cc] = "the first draft of a career"
+
+
+def _first_draft_cave():
+    """In place of bl 0x2724cc at 0x3c4bd4: the game's test; yes only in a Be a Pro career of the Entry Draft start, else 0
+    (the lottery, stage K)."""
+    code = _fn('firstdraft') + [(_cmpwi(3, 0), "cmpwi r3,0"), ('beq:out', "beq out           not the first: the lottery"),
+                                (_std(1, -0x80, 1) | 1, "stdu r1,-0x80(r1)"),
+                                (_addis(3, 0, GAME_MODE >> 16), "lis: the game mode"),
+                                (0x60630000 | GAME_MODE & 0xffff, f"ori: 0x{GAME_MODE:x}"), (_lwz(3, 0, 3), "lwz r3,0(r3)")]
+    code += _fn('bepro') + [(_cmpwi(3, 0), "cmpwi r3,0"), ('beq:no', "beq no            not Be a Pro")]
+    code += _draft_career('no', 0x70) + [(_li(3, 1), "li r3,1           the game's first draft"), ('b:pop', "b pop"),
+                                         'no', (_li(3, 0), "li r3,0           the lottery"), 'pop',
+                                         (_addi(1, 1, 0x80), "addi r1,r1,0x80"), 'out']
+    return _assemble(code)
+
+
+STAGE_K = tuple(e for e in STAGE_K if e[0] != 0x3c4bd4) + (
+    (0x3c4bf0, 0x418200f8, NOP, "first draft: the random order of all teams (not the fixed 30)"),
+    (0x3c4c24, 0x418200c4, NOP, "first draft: the random order, whatever setting 0x64"),
+    (0x3c4c54, 0x41800094, NOP, "first draft: the random order, every roll"))
+STAGE_K_CAVES += ((0x3c4bd4, 0x4bead8f9, _first_draft_cave(),
+                   "draft: the lottery, but a Be a Pro career of the Entry Draft start's first draft in a random order"),)
+
 # yearfirstsigned, yearprodebut, yearufa, yearwaivereligible: read against the league's own year, so year_shift leaves
 # them (patch 0.4 moved them 11 later; in Be a GM the game then wrote the league year into every debut year). yearufa is
 # then refitted from the shifted birth year (contracts.ufa_fit in patch_roster): birth + 27 on the league's own clock
@@ -1294,7 +1545,7 @@ ONLINE_START_101 = (
 # tools/audit_patch.py checks every word against the 1.01 program). The patch's words are the same, apart from what names
 # a place: the hooked addresses, the targets of the game's branches the patch writes or keeps, the addresses our code
 # calls (CAVE_ADDRESSES, built with lis + ori / addic) and the function descriptor of the login entry (VALUE_ADDRESSES).
-CAVE_DATA = (0x1a7ac9c,)                                # data our code reads: the table list (exhibitionteams, as 0x129c04)
+CAVE_DATA = (0x1a7ac9c,) + DRAFT_DATA                   # data our code reads: the table list (exhibitionteams, as 0x129c04), 0.30's
 CAVE_ADDRESSES = frozenset(SKIP_CALLS) | {LIST_END} | set(CAVE_DATA)
 VALUE_ADDRESSES = (0x1cd411c,)                          # data words whose number is an address
 
