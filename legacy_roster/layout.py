@@ -13,6 +13,13 @@ LEAGUE_NAMES = {0: 'NHL', 1: 'AHL', 2: 'SHL', 3: 'Liiga', 4: 'DEL', 5: 'Extralig
                 7: 'Norway', 8: 'National', 9: 'OHL', 10: 'QMJHL', 11: 'WHL', 12: 'Top Prospects',
                 13: 'Custom', 14: 'Winter Classic', 15: 'EASHL'}
 CUSTOM_LEAGUE = 13
+# NHL Legacy Native 1.0.4+ with its "more leagues" (`[game] more_leagues`, the port's LOCAL_PATCHES #332): the league field is
+# saved with 5 bits when a team is in league 16-31, which only the port loads. 16-21 are the game's own groups (the names
+# tools such as NHLView NG show for them), 22-31 are free for mods and named by the launcher's `league_names` ("22=Name;23=Name").
+# The updater never moves a team there (rule 2): it only shows such teams under their league and keeps them as they are.
+LEAGUE_BITS = 4                    # the league field of every roster the game itself writes
+GAME_GROUPS = {16: 'CHL', 17: 'USHL', 18: 'KHL', 19: 'Rest of World', 20: 'HUT', 21: 'Legends'}
+MOD_LEAGUES = range(22, 32)
 TEAM_COUNT = 252
 MAX_PER_TEAM = 40                 # roster entry ids (ulGe.key) are team * 40 + slot
 XWOT_UNSET = (1 << 14) - 1
@@ -349,6 +356,35 @@ def copies(R):
 
 def team_leagues(R):
     return [R.T.get(t, 'jjMx') for t in range(R.T.cur_rec)]
+
+
+def parse_league_names(text):
+    """{league id: name} of the port's `league_names` setting ("22=KHL;23=Name"); only ids 16-31 and names that are not
+    empty; anything it cannot read is left out."""
+    out = {}
+    for part in (text or '').split(';'):
+        key, sep, name = part.partition('=')
+        key, name = key.strip(), name.strip()
+        if sep and key.isdigit() and int(key) in GAME_GROUPS.keys() | set(MOD_LEAGUES) and name:
+            out[int(key)] = name[:40]
+    return out
+
+
+def league_name(league, names=None):
+    """The name shown for league id `league`: the game's 16 (LEAGUE_NAMES), then the port's (`names`, parse_league_names,
+    then GAME_GROUPS, "League N" for 22-31). A port name that is one of the game's 16 gets its number added, so its teams
+    are never listed with that league's."""
+    if league in LEAGUE_NAMES:
+        return LEAGUE_NAMES[league]
+    name = (names or {}).get(league) or GAME_GROUPS.get(league)
+    if name is None:
+        return f"League {league}" if league in MOD_LEAGUES else 'Other'
+    return f"{name} ({league})" if name in LEAGUE_NAMES.values() else name
+
+
+def port_leagues(R):
+    """Is the roster `R` one with teams in the port's leagues 16-31 (its league field saved wider than the game's own)?"""
+    return R.T.field('jjMx').bits > LEAGUE_BITS
 
 
 def check_base(R):

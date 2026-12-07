@@ -94,7 +94,7 @@ def with_extras(R, key, league, taken, mirrors, listed=True):
             continue
         if not L.is_extra(T, slot):
             busy = T.get(slot, 'NYKk') or any(R.U.get(e, 'BSXd') == slot for e in range(R.U.cur_rec))
-            if ((busy and not pools.is_pool(R, slot)) or slot in taken
+            if ((busy and not pools.is_pool(R, slot)) or slot in taken or T.get(slot, 'league') != L.CUSTOM_LEAGUE
                     or any(c['art'] == extra.code for c in clubs.own_teams(R, league, taken, mirrors))):
                 continue
             T.set(slot, 'NYKk', 1)

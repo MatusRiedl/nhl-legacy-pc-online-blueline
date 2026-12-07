@@ -270,6 +270,11 @@ class EditorController:
             mine, teams = dict(self.edits), dict(self.teams)
         return model.apply_edits(raw_bytes, mine, teams, self.season)
 
+    def league_names(self):
+        """{league id: name} NHL Legacy Native's launcher gives leagues 16-31 ({} on RPCS3)."""
+        host = getattr(self.update, 'rpcs3', None)
+        return host.league_names if getattr(host, 'native', False) else {}
+
     def load(self):
         slot, source = self.slot, self.source
 
@@ -285,14 +290,16 @@ class EditorController:
         patched = getattr(built, 'patched', False)      # Coachella Valley / Henderson under the AHL, as the game shows them
         if self.raw is None or self.raw_source != self.source:
             # a roster made for the game patch is shown with this program's years, as its update reads it
-            self.raw = model.Snapshot(gamepatch.unshifted(raw), self.offset, self.season, farm_ahl=patched)
+            self.raw = model.Snapshot(gamepatch.unshifted(raw), self.offset, self.season, farm_ahl=patched,
+                                      league_names=self.league_names())
             self.raw_source = self.source
             self.raw_bytes = raw
             missing = self._not_saved() - self.session
             if missing:                     # made in an earlier visit, never saved into this roster: shown and saved now
                 self.session |= missing
                 self.after_busy = self.load
-        self.view = (built, model.Snapshot(built.data, self.offset, self.season, farm_ahl=patched))
+        self.view = (built, model.Snapshot(built.data, self.offset, self.season, farm_ahl=patched,
+                                                    league_names=self.league_names()))
         self._reloaded = True
         self.show()
 

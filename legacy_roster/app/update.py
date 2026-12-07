@@ -85,6 +85,7 @@ class UpdateController:
                                     # its rights' bits)
         self.patch_rosters = set()  # roster folders made for the game patch
         self.roster_rights = {}     # roster folder -> the bits of its player rights (5; 6 on a roster for patch 0.23)
+        self.port_rosters = set()   # roster folders with teams in NHL Legacy Native's leagues 16-31 (layout.port_leagues)
         self.patch_state = {}       # patchinstall.state of this RPCS3
         self._fit_check = False     # Patch / Unpatch done: after the next scan, ask to update a roster that no longer fits
         self._fit = None            # the roster folder that question's "Update it now" updates in place
@@ -467,6 +468,7 @@ class UpdateController:
         def scan():
             found, slots, usable, versions, problem, picked, patchy, state = None, [], {}, [], None, None, set(), {}
             rights = {}
+            wide = set()
             if path:
                 try:
                     found = savedata.find_rpcs3(path, games=games)
@@ -492,19 +494,22 @@ class UpdateController:
                         try:
                             R = Roster(s.sys_data)
                             layout.check_base(R)
-                            checked[key] = (None, gamepatch.is_patch_roster(R), R.P.field(gamepatch.RIGHTS).bits)
+                            checked[key] = (None, gamepatch.is_patch_roster(R), R.P.field(gamepatch.RIGHTS).bits,
+                                            layout.port_leagues(R))
                         except (layout.LayoutError, ValueError, KeyError, OSError) as err:
-                            checked[key] = (str(err), False, None)
+                            checked[key] = (str(err), False, None, False)
                     usable[s.folder] = checked[key][0]
                     if checked[key][1]:
                         patchy.add(s.folder)
                     rights[s.folder] = checked[key][2]
+                    if checked[key][3:4] == (True,):
+                        wide.add(s.folder)
                 slots = slots + found.disc_slots()
                 if found.patchable or found.native:
                     state = patchinstall.state(found)
             running = savedata.running_rpcs3() is not None if found else False
             self._scanned(found, slots, usable, versions, problem, quiet, running, checked, picked, scan_id, patchy, state,
-                          rights)
+                          rights, wide)
             if then is not None:
                 then()
 
@@ -519,7 +524,7 @@ class UpdateController:
             self.changed()
 
     def _scanned(self, found, slots, usable, versions, problem, quiet, running, checked, picked, scan_id, patchy=(),
-                 state=None, rights=None):
+                 state=None, rights=None, wide=()):
         with self.lock:
             if not is_current_scan(scan_id, self._scan_id):
                 return
@@ -530,6 +535,7 @@ class UpdateController:
             self.rpcs3, self.slots, self.usable, self.versions = found, slots, usable, versions
             self.patch_rosters, self.patch_state = set(patchy), dict(state or {})
             self.roster_rights = dict(rights or {})
+            self.port_rosters = set(wide)
             self.problem = problem if problem and not quiet else None
             self.running = running
             if found and not temporary(found.where):
@@ -577,6 +583,11 @@ class UpdateController:
         if s is None or getattr(s, 'disc', False) or self.rpcs3 is None or self.rpcs3.plain \
                 or self.usable.get(s.folder) is not None:
             return None
+        if s.folder in self.port_rosters:     # leagues 16-31: only the port loads it, and only with its "more leagues"
+            if not self.rpcs3.native:
+                return X.MISFIT_LEAGUES
+            if not self.rpcs3.more_leagues:
+                return X.MISFIT_MORE_LEAGUES
         if self.patch_state.get(s.title_id, {}).get('stale'):
             if not self.rpcs3.native:
                 return X.MISFIT_STALE
@@ -589,11 +600,16 @@ class UpdateController:
             return X.MISFIT_VERSION if game and own and game != own else None
         return X.MISFIT_PATCHED if patched else X.MISFIT_UNPATCHED if made else None
 
+    def misfit_chip(self, s):
+        """The short words next to a roster the game cannot load now (misfit), or None."""
+        why = self.misfit(s)
+        return None if why is None else X.MISFIT_CHIPS.get(why, "not loadable now: update it")
+
     def _ask_fit(self):
         """After Patch / Unpatch: the roster picked no longer fits the game, so offer to update it now."""
         slot = self.selected_slot()
         why = self.misfit(slot)
-        if why is None:
+        if why is None or why in X.MISFIT_NO_UPDATE:
             return
         self.ask(f"Update \"{slot.name}\" now?", X.fit_ask(slot.name, why),
                  [("Update it now", 'yes', 'primary'), ("Later", 'no', 'plain')],
@@ -1699,7 +1715,7 @@ class UpdateController:
             else:
                 state, tone = "Not patched", 'muted'
             rosters = [{'name': s.name, 'tag': "32 teams" if s.folder in self.patch_rosters else None,
-                        'misfit': self.misfit(s) is not None}
+                        'misfit': self.misfit_chip(s)}
                        for s in self.slots if s.title_id == t and not getattr(s, 'disc', False)]
             out.append({'region': savedata.region(t), 'title': t, 'state': state, 'tone': tone, 'rosters': rosters})
         return out
@@ -1737,7 +1753,7 @@ class UpdateController:
                         {'text': "not in the game", 'kind': 'hidden'} if s.folder in hidden else
                         {'text': "made here", 'kind': 'made'} if s.tool_made and problem is None else None,
                 'problem': X.short_reason(problem) if problem else X.HIDDEN_IN_GAME if s.folder in hidden else None,
-                'misfit': self.misfit(s),
+                'misfit': self.misfit(s), 'misfit_chip': X.first_up(self.misfit_chip(s)),
                 'actions': not disc and not self.export_mode, 'usable': problem is None,
                 'selected': s.folder == self.selected and not (self.export_mode and self.export_from_file),
                 'delete_enabled': not self.busy and not self.scanning}

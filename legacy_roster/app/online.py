@@ -566,6 +566,8 @@ class OnlineController:
         if getattr(slot, 'disc', False):
             return slot.name, OWN_ROSTER
         why = (getattr(self.update, 'usable', {}) or {}).get(slot.folder) or self.update.misfit(slot)
+        if not why and slot.folder in getattr(self.update, 'port_rosters', ()):
+            why = X.ONLINE_PORT_LEAGUES
         return slot.name, (str(why) if why else None)
 
     def set_public(self, on):

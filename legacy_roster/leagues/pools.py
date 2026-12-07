@@ -35,7 +35,9 @@ def relocate(b, groups):
     for (name, abbr), ents in groups.items():
         target = next((t for t in SPARE_SLOTS if T.get(t, 'NYKk') and T.get(t, 'JkmY') == name), None)
         if target is None:
-            target = next((t for t in SPARE_SLOTS if not T.get(t, 'NYKk') and not b.entries_on(t)), None)
+            # a slot in another league than Custom (NHL Legacy Native's leagues 16-31, a modder's team) is never taken
+            target = next((t for t in SPARE_SLOTS if not T.get(t, 'NYKk') and not b.entries_on(t)
+                           and T.get(t, 'league') == L.CUSTOM_LEAGUE), None)
             if target is not None:
                 T.set(target, 'NYKk', 1)         # active
                 T.set(target, 'JkmY', name)      # fullname

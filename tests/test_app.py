@@ -1065,7 +1065,7 @@ def test_after_patch_a_roster_that_no_longer_fits_is_marked_and_offered_an_updat
     wait(lambda: not upd.busy and not upd.scanning and upd.dialog is not None)
     assert row()['misfit'] == X.MISFIT_PATCHED
     upd.versions = [slot.title_id]                          # the made-up RPCS3 lists no game: the Game patch tab
-    assert [x['misfit'] for x in upd.snapshot()['patch']['regions'][0]['rosters'] if x['name'] == slot.name] == [True]
+    assert [x['misfit'] for x in upd.snapshot()['patch']['regions'][0]['rosters'] if x['name'] == slot.name] == ['not loadable now: update it']
     assert upd.dialog['title'] == f"Update \"{slot.name}\" now?"
     assert [b['label'] for b in upd.dialog['buttons']] == ["Update it now", "Later"]
     upd.answer(upd.dialog['id'], 'yes')

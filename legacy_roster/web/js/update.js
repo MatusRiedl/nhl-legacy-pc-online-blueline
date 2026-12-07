@@ -143,7 +143,7 @@ function FromBar({ s }) {
     ${exp.on ? html`<span class="faint">Exporting files from</span><span class=${cls('t', exp.tone)}>${exp.text}</span>`
       : r ? html`<span class="faint">Updating</span><b class="n">${r.name}</b><${RegionTag} region=${r.region}/>
           ${r.tag && html`<span class="chip patch">${r.tag}</span>`}
-          ${r.misfit && html`<span class="chip hidden" title=${r.misfit}>Not loadable now: update it</span>`}
+          ${r.misfit && html`<span class="chip hidden" title=${r.misfit}>${r.misfit_chip || 'Not loadable now: update it'}</span>`}
           <span class="faint t">${r.meta}</span>`
         : html`<span class="faint">No roster picked yet.</span>`}
     <span class="sp"></span>
@@ -277,7 +277,7 @@ export function PatchTab({ s }) {
         <div class="card-body">
           <div class="row patch-state"><${Flag} region=${r.region}/><div class=${cls('state', r.tone)}>${r.state}</div></div>
           <div class="small-note region-rosters">Rosters: ${r.rosters.map((x) => x.name + (x.tag ? ` (${x.tag})` : '')
-            + (x.misfit ? ' (not loadable now: update it)' : '')).join(' · ') || 'none yet'}</div>
+            + (x.misfit ? ` (${x.misfit})` : '')).join(' · ') || 'none yet'}</div>
         </div>
       </${Card}>`)}
     </div>

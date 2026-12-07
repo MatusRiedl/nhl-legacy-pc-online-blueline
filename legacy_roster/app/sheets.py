@@ -141,6 +141,7 @@ class SheetsController:
             mine, teams = copy.deepcopy(ed.edits), copy.deepcopy(ed.teams)
             session, session_teams = set(ed.session), set(ed.session_teams)
             raw, offset, season = ed.raw_bytes, ed.offset, ed.season
+            names = ed.league_names()
             patched = getattr(view[0], 'patched', False)
 
         def rebuild(edits, team_edits, touched, touched_teams):
@@ -148,7 +149,7 @@ class SheetsController:
             res = model.apply_edits(raw, {k: v for k, v in edits.items() if k in keys},
                                     {k: v for k, v in team_edits.items() if k in slots}, season)
             skipped = [r for r in res.log if r[0] == 'edits' and r[1] == 'edit skipped']
-            return model.Snapshot(res.data, offset, season, farm_ahl=patched), res.problems, skipped
+            return model.Snapshot(res.data, offset, season, farm_ahl=patched, league_names=names), res.problems, skipped
 
         def job():
             try:

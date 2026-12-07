@@ -155,6 +155,21 @@ MISFIT_PORT = ("NHL Legacy Native has changed, and the game patch does not fit t
                "then update this roster.")
 MISFIT_PORT_AGAIN = ("NHL Legacy Native has a new version, and the game patch in it is for the old one. Press Patch again in "
                      "Game patch.")
+MISFIT_LEAGUES = ("Has teams in leagues only NHL Legacy Native knows (16-31): RPCS3 cannot load this roster. Use it on "
+                  "NHL Legacy Native with More leagues on.")
+MISFIT_MORE_LEAGUES = ("Has teams in leagues 16-31: NHL Legacy Native loads it only with More leagues on. Turn it on in the "
+                       "launcher's settings.")
+ONLINE_PORT_LEAGUES = ("Has teams in leagues 16-31, which only NHL Legacy Native with More leagues loads: a friend on RPCS3 "
+                       "could not load it. Pick another roster in Setup.")
+MISFIT_NO_UPDATE = (MISFIT_LEAGUES, MISFIT_MORE_LEAGUES)      # an update does not make these fit
+MISFIT_CHIPS = {MISFIT_LEAGUES: "only NHL Legacy Native loads it", MISFIT_MORE_LEAGUES: "turn on More leagues"}
+
+
+def first_up(text):
+    """`text` with a capital first letter (None stays None)."""
+    return text[:1].upper() + text[1:] if text else text
+
+
 FIT_NO_STEP = "Switch on at least one thing to update, then press Update roster."
 UNPATCHED = "Done: the game patch is out. Rosters marked \"32 teams\" do not open now: update one, and it is made for the game as it is."
 NO_LOGIN_TIP = "No sign-in boxes when the game starts. Online modes still sign in when you open them."

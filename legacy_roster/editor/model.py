@@ -63,7 +63,7 @@ class Player:
 class Snapshot:
     """Teams and players of one roster save (bytes or Roster)."""
 
-    def __init__(self, source, ovr_offset=None, season_year=None, farm_ahl=False):
+    def __init__(self, source, ovr_offset=None, season_year=None, farm_ahl=False, league_names=None):
         self.R = R = source if isinstance(source, Roster) else Roster(source)
         self.season_year = season_year or datetime.date.today().year - (datetime.date.today().month < 9)
         self.offset = ovr_offset or {False: 0.0, True: 0.0}
@@ -85,7 +85,8 @@ class Snapshot:
         # by the game's league field, as the game lists them: Coachella Valley and Henderson (custom slots 234 / 235)
         # under the AHL in a roster for the game patch (gamepatch.league_fit), also when it is read the update's way
         # (`farm_ahl`: unleagued), else under Custom (owner, 2026-10-19)
-        self.team_league = {t: 'AHL' if farm_ahl and t in L.AHL else L.LEAGUE_NAMES.get(T.get(t, 'jjMx'), 'Other')
+        # teams in NHL Legacy Native's leagues 16-31 under the names its launcher gives them (`league_names`, layout.league_name)
+        self.team_league = {t: 'AHL' if farm_ahl and t in L.AHL else L.league_name(T.get(t, 'jjMx'), league_names)
                             for t in range(T.cur_rec)}
         # the extra clubs under their league on every roster: the Vees under the WHL (owner, 2026-11-03), Jokerit and Jukurit
         # under the Liiga (the unpatched game calls them Custom)

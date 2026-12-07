@@ -517,6 +517,18 @@ class Native(Rpcs3):
         return int(value) if value.isdigit() and 2021 <= int(value) <= 2026 else 2026
 
     @property
+    def more_leagues(self):
+        """Is the launcher's "more leagues" on (port 1.0.4+: rosters with teams in leagues 16-31 load only with it)? Only
+        read."""
+        return (self._team32_setting('more_leagues', 'NHL_MORE_LEAGUES') or '').startswith('1')
+
+    @property
+    def league_names(self):
+        """{league id: name} the launcher gives leagues 16-31 (`league_names`, "22=Name;23=Name"). Only read."""
+        from .layout import parse_league_names
+        return parse_league_names(self._team32_setting('league_names', 'NHL_LEAGUE_NAMES'))
+
+    @property
     def extra_savedata(self):
         """Rosters the launcher has put aside (its "Use roster" moves them to user/rosters/<name>): they come back, so the
         pictures they use are taken (art/install.scan_claims). Only read."""
