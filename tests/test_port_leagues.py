@@ -14,14 +14,22 @@ from legacy_roster.roster import Roster
 from .test_native import INI, fake_native, port, window   # noqa: F401 (fixtures)
 
 MOD, GROUP = 238, 239           # two custom slots of the community roster, switched off there
+OWN = 240                       # a custom slot a modder switched on and filled
 
 
-def with_port_leagues(raw):
+def with_port_leagues(raw, own=False):
     """`raw` as the port saves it with "more leagues": the league field 5 bits, slot MOD in league 22, GROUP in 16."""
     R = Roster(raw)
     R.T.widen('jjMx', 5)
     R.T.set(MOD, 'jjMx', 22)
     R.T.set(GROUP, 'jjMx', 16)
+    if own:     # a modder's own team in league 18, switched on, with the players of a prospect pool moved onto it
+        pool = next(t for t in range(32, min(L.MIRROR_OF)) if 'System' in R.team_name(t))
+        R.T.set(OWN, 'jjMx', 18)
+        R.T.set(OWN, 'NYKk', 1)
+        R.T.set(OWN, 'JkmY', 'Test Club')
+        for e, *_ in R.team_roster(pool):
+            R.U.set(e, 'BSXd', OWN)
     return R.f.build()
 
 
@@ -55,7 +63,7 @@ def test_the_roster_editor_lists_teams_under_the_ports_leagues(base_bytes):
 
 def test_an_update_keeps_teams_in_the_ports_leagues_and_a_second_changes_nothing(base_bytes, pack):
     """A slot in league 16-31 is never taken for a prospect pool or an extra club, even switched off; the wider field stays."""
-    raw = with_port_leagues(base_bytes)
+    raw = with_port_leagues(base_bytes, own=True)
     steps = pipeline.steps_for(pack)
 
     def update(src):
@@ -69,6 +77,8 @@ def test_an_update_keeps_teams_in_the_ports_leagues_and_a_second_changes_nothing
     assert [(R.T.get(t, 'jjMx'), R.team_name(t), R.T.get(t, 'NYKk')) for t in (MOD, GROUP)] == [
         (22, Roster(raw).team_name(MOD), 0), (16, Roster(raw).team_name(GROUP), 0)]
     assert not R.team_roster(MOD) and not R.team_roster(GROUP)
+    # the modder's own team keeps its league, name and switch; players a real club lists go to it, as on any custom team
+    assert (R.T.get(OWN, 'jjMx'), R.T.get(OWN, 'NYKk'), R.team_name(OWN)) == (18, 1, 'Test Club') and R.team_roster(OWN)
     assert update(first) == first
 
 

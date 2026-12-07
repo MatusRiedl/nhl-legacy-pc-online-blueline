@@ -18,9 +18,10 @@ on a European copy yet: tell us how it works).
 
 **Teams in NHL Legacy Native's extra leagues (16-31).** NHL Legacy Native can keep teams in leagues 16 to 31 when More leagues is on
 in its launcher. Blueline now lists such teams under their league's name in the team tabs (the name you gave it in the launcher's
-league names, else CHL, USHL, KHL, Rest of World, HUT, Legends or "League N"), and leaves them where they are when it updates or
-saves the roster. Setup says when such a roster cannot load: RPCS3 cannot load it at all, and NHL Legacy Native only with More
-leagues on. Blueline does not move teams into those leagues.
+league names, else CHL, USHL, KHL, Rest of World, HUT, Legends or "League N"). An update or a Save keeps such a team in its league
+with its name; as on any custom team, a player a real club lists goes to that club. Setup says when such a roster cannot load:
+RPCS3 cannot load it at all, and NHL Legacy Native only with More leagues on. Blueline does not move teams into those leagues. Not
+tried on a roster saved by NHL Legacy Native yet: tell us how it works.
 
 **Apply in the Roster editor takes seconds.** Each Apply read the whole roster once per player in it, so one change could take a
 minute or more ("Reading the roster..."), longer on a slower PC. It now takes a few seconds, however many changes you have made.
