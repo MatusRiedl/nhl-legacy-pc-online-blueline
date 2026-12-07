@@ -235,8 +235,9 @@ def people_and_copies(b):
         if prow is not None:
             rank.setdefault(prow, 0)
     out, copies = {}, {}
+    base = stock.birth_base(R)          # once: it reads the whole roster (once per player took a minute on every Apply)
     for prow in sorted(rank, key=lambda r: (rank[r], r)):
-        who = who_of(P, prow, stock.birth_base(R))
+        who = who_of(P, prow, base)
         if who in out:
             copies.setdefault(who, []).append(prow)
         else:
@@ -590,11 +591,12 @@ def team_lineup_view(b, team):
     P = b.P
     slots, letters = lines.lineup(b, team)
     pos, name, who = {}, {}, {}
+    base = stock.birth_base(b.R)
     for e in b.entries_on(team):
         prow = b.prow_of_entry(e)
         pos[e] = 'CLRDG'[P.get(prow, 'aljv')]
         name[e] = b.R.name(prow)
-        who[e] = who_of(P, prow, stock.birth_base(b.R))
+        who[e] = who_of(P, prow, base)
     return slots, letters, pos, name, who
 
 

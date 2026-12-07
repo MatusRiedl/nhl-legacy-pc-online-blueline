@@ -196,6 +196,38 @@ def test_a_goalies_own_mask_picture_is_installed_and_put_back_when_dropped(disc,
     install.remove(lambda msg: None)
 
 
+def test_the_editors_save_of_a_mask_picture_alone_puts_it_into_the_game(disc, base_dir, tmp_path, monkeypatch):
+    """A tester of 1.00.0: a goalie's own 512 x 512 mask picture never showed. Since 0.90.0 the mask file went in only on a
+    Save that also changed a team's jerseys (and not on an update with the photos). Now a mask picture alone counts as a
+    picture of the player's own; a see-through part of it shows the game's own mask, not a hole."""
+    from legacy_roster import edits, equipment, pipeline
+    from legacy_roster.art import masks, portraits
+    from legacy_roster.editor import model
+    from legacy_roster.roster import Roster
+    raw = open(os.path.join(base_dir, 'SYS-DATA'), 'rb').read()
+    R = Roster(raw)
+    goalie = next(i for i in range(R.P.cur_rec) if R.name(i) == 'Connor Hellebuyck' and R.teams_of(i))
+    pic = Image.new('RGBA', (512, 512), (0, 0, 0, 0))
+    pic.paste((0, 200, 0, 255), (0, 0, 256, 512))                     # the left half his green, the right half clear
+    mine = tmp_path / 'mask.png'
+    pic.save(mine)
+    my = {edits.who_of(R.P, goalie): {'label': 'Connor Hellebuyck', 'mask_picture': 'file:' + str(mine)}}
+    assert portraits.mine(my, {})                                     # the Save goes the pictures' way
+    found, title = _fake_rpcs3(tmp_path, monkeypatch)
+    pics = pipeline.Pictures(found, title, [title], own_only=True)
+    built = model.apply_edits(raw, my, {}, 2026, art=pics)
+    assert not built.problems
+    n = next(iter(built.builder.mask_looks))
+    pics.put_in(built, lambda msg: None)
+    path = os.path.join(found.game_folder(title), 'rendering', 'goaliehelmet', f'goaliehelmet_0_{n}_cm.rpsgl')
+    shown = rpsgl.Rpsgl(open(path, 'rb').read()).image(f'goaliehelmet_0_{n}_cm').convert('RGBA')
+    green, right = shown.getpixel((128, 256)), shown.getpixel((384, 256))
+    assert green[1] > 150 and green[0] < 80 and green[3] == 255
+    base = masks.own_picture(disc, n).getpixel((384, 256))
+    assert right[3] == 255 and max(abs(a - b) for a, b in zip(right[:3], base)) < 24    # the game's own mask there
+    install.remove(lambda msg: None)
+
+
 # --- this season's jerseys from the look pack (art/lookpack.py) ------------------------------------------------------------
 def test_pack_names_and_versions(base_dir):
     from legacy_roster.art import lookpack

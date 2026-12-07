@@ -1484,7 +1484,8 @@ class EditorController:
         self._work("Saving...", job, done)
 
     def _picture_edits(self):
-        """The edits a Save applies: this visit's, and the earlier edits of players in this roster that have a photo,
+        """The edits a Save applies: this visit's, and the earlier edits of players in this roster that have a photo or a
+        mask picture,
         and of teams with a logo, jerseys, a centre ice or a custom kit (Jerseys & ice; their pictures go into the game on
         Save too, with the colours, arena and kit they set; before, only an update put them in)."""
         mine = {k: v for k, v in self.edits.items() if k in self.session}
@@ -1494,8 +1495,9 @@ class EditorController:
         now = {key: who for who, key in C.renamed(self.edits).items()}       # a renamed player's name in the roster
         for key, e in self.edits.items():
             who = now.get(key, key)
-            if e.get('photo') and key not in mine and who in here:
-                mine.setdefault(who, {'photo': e['photo']})     # the photo alone, under the name he has now
+            kept = {k: e[k] for k in ('photo', 'mask_picture') if e.get(k)}
+            if kept and key not in mine and who in here:
+                mine.setdefault(who, kept)      # the photo / mask picture alone, under the name he has now
         for key, e in self.teams.items():
             if key in teams:
                 continue

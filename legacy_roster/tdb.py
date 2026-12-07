@@ -33,18 +33,17 @@ except ImportError:  # schema not generated yet: tags only
 
 ROSTER_MAGIC = b'PS3RosterFile'
 
-_CRC_TABLE = []
-for _i in range(256):
-    _c = _i << 24
-    for _ in range(8):
-        _c = ((_c << 1) ^ 0x04C11DB7) & 0xFFFFFFFF if _c & 0x80000000 else (_c << 1) & 0xFFFFFFFF
-    _CRC_TABLE.append(_c)
+_REV8 = bytes(int(f'{i:08b}'[::-1], 2) for i in range(256))     # each byte with its bits in reverse order
+
+
+def _rev32(x):
+    return int(f'{x:032b}'[::-1], 2)
 
 
 def crc32_mpeg2(data, crc=0xFFFFFFFF):
-    for x in data:
-        crc = ((crc << 8) & 0xFFFFFFFF) ^ _CRC_TABLE[((crc >> 24) ^ x) & 0xFF]
-    return crc
+    """CRC-32/MPEG-2 (poly 0x04C11DB7, not reflected) through zlib's reflected CRC-32 on bit-reversed bytes: the same
+    answers as the byte-by-byte loop, a thousand times faster (it made every Roster editor Apply seconds slower)."""
+    return _rev32(zlib.crc32(bytes(data).translate(_REV8), _rev32(crc) ^ 0xFFFFFFFF) ^ 0xFFFFFFFF)
 
 
 def crc32_bzip2(data):

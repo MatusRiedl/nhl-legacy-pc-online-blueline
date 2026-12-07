@@ -131,3 +131,24 @@ def test_a_save_whose_data_does_not_unpack_is_refused_as_a_value_error():
     struct.pack_into('>I', raw, 0x28, tdb.crc32_bzip2(bytes(section)))
     with pytest.raises(ValueError, match='cannot be unpacked'):
         RosterFile(data=bytes(raw))
+
+def test_the_crc_matches_the_byte_by_byte_mpeg2_crc():
+    table = []
+    for i in range(256):
+        c = i << 24
+        for _ in range(8):
+            c = ((c << 1) ^ 0x04C11DB7) & 0xFFFFFFFF if c & 0x80000000 else (c << 1) & 0xFFFFFFFF
+        table.append(c)
+
+    def slow(data, crc=0xFFFFFFFF):
+        for x in data:
+            crc = ((crc << 8) & 0xFFFFFFFF) ^ table[((crc >> 24) ^ x) & 0xFF]
+        return crc
+    import random
+    rnd = random.Random(7)
+    for n in (0, 1, 3, 20, 1000):
+        data = bytes(rnd.randrange(256) for _ in range(n))
+        for start in (0xFFFFFFFF, 0, 0x89abcdef):
+            assert tdb.crc32_mpeg2(data, start) == slow(data, start)
+            assert tdb.crc32_mpeg2(bytearray(data), start) == slow(data, start)
+    assert tdb.crc32_bzip2(b'123456789') == 0xFC891918 and tdb.crc32_mpeg2(b'123456789') == 0x0376E6E7   # the catalogue's checks

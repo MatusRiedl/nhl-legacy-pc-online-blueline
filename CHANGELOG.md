@@ -16,6 +16,14 @@ of its own in its launcher settings: Blueline's patch and that switch do the sam
 Blueline's patch is on, Team Packs may not work fully. A European copy of NHL Legacy Native now finds its own rosters (not tried
 on a European copy yet: tell us how it works).
 
+**Apply in the Roster editor takes seconds.** Each Apply read the whole roster once per player in it, so one change could take a
+minute or more ("Reading the roster..."), longer on a slower PC. It now takes a few seconds, however many changes you have made.
+
+**A goalie's own mask picture goes into the game.** A picture chosen for a goalie's mask (Equipment, My picture) gave him a new
+mask number but never put the picture in, unless the same Save also changed a team's jerseys. It now goes in with every Save
+(RPCS3 closed) and every update with photos. A picture of any size is fitted to 512 x 512, and its see-through parts show the
+game's own mask instead of holes. Press Save on the goalie once more (or update) to see it.
+
 **Rosters in Excel.** The Roster tab has two new buttons next to My edits. **Export to Excel** saves the roster as a workbook:
 players, skater and goalie ratings, contracts, team names, lines and strategies. Change what you want in Excel and save. **Import
 from Excel** shows every change first, and the cells it cannot take in red with the reason. **Apply** puts the changes into your

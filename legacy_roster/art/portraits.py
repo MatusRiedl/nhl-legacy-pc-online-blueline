@@ -151,8 +151,8 @@ def birth_of(P, prow):
 
 
 def mine(my_edits, team_edits):
-    """Do the player's edits hold pictures of his own (a player's photo, a team's logo)?"""
-    return (any(e.get('photo') for e in (my_edits or {}).values())
+    """Do the player's edits hold pictures of his own (a player's photo, a goalie's mask, a team's logo)?"""
+    return (any(e.get('photo') or e.get('mask_picture') for e in (my_edits or {}).values())
             or any(e.get('logo') for e in (team_edits or {}).values()))
 
 

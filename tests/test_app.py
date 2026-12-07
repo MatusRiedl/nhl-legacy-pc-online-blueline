@@ -215,7 +215,7 @@ def test_a_card_typed_on_but_not_applied_is_applied_on_save_as_new(app):
     old = upd.selected
     before = {s.folder for s in savedata.list_rosters(sd)}
     ed.save(dict(values, first='Changed'))
-    wait(lambda: len(savedata.list_rosters(sd)) == len(before) + 1 and not ed.busy)
+    wait(lambda: len(savedata.list_rosters(sd)) == len(before) + 1 and not ed.busy and ed.status[0] != "Reading the roster...")
     assert ed.status[1] == 'good' and ed.status[0].startswith("Saved as")
     assert any(e['set'].get('first') == 'Changed' for e in ed.edits.values())
     # Setup and the team tabs go on with the new roster, so the edit counts as saved (a tester: "1 not saved yet" stayed)
@@ -1443,7 +1443,7 @@ def test_the_editors_save_puts_the_players_own_photo_into_the_game(app, tmp_path
 
     before = set(s.folder for s in savedata.list_rosters(sd))
     ed.save(ed.snapshot()['card']['values'])
-    wait(lambda: len(savedata.list_rosters(sd)) == len(before) + 1 and not ed.busy and ed.status[0] != "Saving...")
+    wait(lambda: len(savedata.list_rosters(sd)) == len(before) + 1 and not ed.busy and ed.status[0] not in ("Saving...", "Reading the roster..."))
     assert "Your own pictures are in the game now." in ed.status[0], ed.status
     new = next(s for s in savedata.list_rosters(sd) if s.folder not in before)
     R = Roster(savedata.read_roster(new))
@@ -1459,7 +1459,7 @@ def test_the_editors_save_puts_the_players_own_photo_into_the_game(app, tmp_path
     assert ed.slot.folder == new.folder
     before = set(s.folder for s in savedata.list_rosters(sd))
     ed.save()
-    wait(lambda: len(savedata.list_rosters(sd)) == len(before) + 1 and not ed.busy and ed.status[0] != "Saving...")
+    wait(lambda: len(savedata.list_rosters(sd)) == len(before) + 1 and not ed.busy and ed.status[0] not in ("Saving...", "Reading the roster..."))
     assert ed.status[1] == 'warn' and "when you save with RPCS3 closed" in ed.status[0]
     wait(lambda: not upd.scanning)      # the save's rescan (it once outlived the test and wrote the real settings)
 

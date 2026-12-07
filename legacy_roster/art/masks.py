@@ -14,7 +14,7 @@ from . import rpsgl
 MASK = 'rendering/goaliehelmet/goaliehelmet_0_{n}_cm.rpsgl'
 RASTER = 'goaliehelmet_0_{n}_cm'
 SOURCE = 'mask:'
-DRAWING = '#1'              # raise it when the way the file is made changes: installed files are made again
+DRAWING = '#2'              # raise it when the way the file is made changes: installed files are made again
 
 
 def path_of(link):
@@ -37,7 +37,14 @@ def mask_file(disc, n, picture):
         raise rpsgl.RpsglError(f"the disc has no texture for mask {n}")
     f = rpsgl.Rpsgl(raw)
     img = picture if hasattr(picture, 'convert') else Image.open(path_of(picture))
-    f.replace(RASTER.format(n=n), img.convert('RGBA'))
+    img.load()
+    # the mask's colour map is opaque (DXT1): a see-through part of the picture shows the game's own mask there, never
+    # a hole or black; any size is fitted to the raster's (512 x 512)
+    base = f.image(RASTER.format(n=n)).convert('RGBA')
+    img = img.convert('RGBA')
+    if img.size != base.size:
+        img = img.resize(base.size, Image.LANCZOS)
+    f.replace(RASTER.format(n=n), Image.alpha_composite(base, img).convert('RGB').convert('RGBA'))
     return f.build()
 
 

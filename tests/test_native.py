@@ -9,7 +9,7 @@ import zipfile
 
 import pytest
 
-from legacy_roster import native, packs, patchinstall, pipeline, savedata
+from legacy_roster import gamepatch, native, packs, patchinstall, pipeline, savedata
 from legacy_roster.art import install
 
 INI = """[paths]
@@ -702,7 +702,7 @@ def test_the_game_patch_tab_on_a_port_with_its_own_32_teams(window, port, monkey
     assert view['state']['text'].startswith("32 teams by NHL Legacy Native's launcher") and '2024-25' in view['state']['text']
     assert view['state']['tone'] == 'amber' and view['buttons'] == [] and not view['patched']
     assert window.patchable() == X.PATCH_TEAM32
-    window.patch_state[window.rpcs3.title].update(patched=True, version='0.29')     # our patch in as well
+    window.patch_state[window.rpcs3.title].update(patched=True, version=gamepatch.TEAMS_VERSION)     # our patch in as well
     view = window.snapshot()['patch']
     assert view['note'] == X.PATCH_TEAM32_BOTH and view['state']['tone'] == 'amber'
     assert [b['label'] for b in view['buttons']] == ["Unpatch"]

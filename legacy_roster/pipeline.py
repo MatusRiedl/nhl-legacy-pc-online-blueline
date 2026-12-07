@@ -1141,7 +1141,8 @@ class Pictures:
         bad = result.builder.bad_pictures
         skipped = [('photo', url, why) for url, why in sorted(bad.items())]
         look_teams = 0
-        own = bool(portraits_ or logos or bad)
+        masks_ = bool(getattr(result.builder, 'mask_looks', None))     # goalies' own mask pictures
+        own = bool(portraits_ or logos or bad or masks_)
         try:
             install.remove_retired(say)     # files of a part taken out again (the test versions' scoreboard)
         except OSError as err:
@@ -1173,6 +1174,7 @@ class Pictures:
                 install_crests(result, self.rpcs3, self.title_id, self.targets, say)
             elif self.looks_for:
                 install_crests(result, self.rpcs3, self.title_id, self.targets, say, only=self.looks_for)
+            if self.photos or masks_:      # (before 1.01.0 only a Save with jerseys put them in: the mask stayed plain)
                 install_masks(result, self.rpcs3, self.title_id, self.targets, say)
             if P.ARENAS in self.parts:
                 install_arenas(result, self.rpcs3, self.title_id, self.targets, say)
