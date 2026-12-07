@@ -218,13 +218,19 @@ def test_the_editors_save_of_a_mask_picture_alone_puts_it_into_the_game(disc, ba
     built = model.apply_edits(raw, my, {}, 2026, art=pics)
     assert not built.problems
     n = next(iter(built.builder.mask_looks))
-    pics.put_in(built, lambda msg: None)
+    art, _teams, _noted = pics.put_in(built, lambda msg: None)
+    assert art == (1, 0, 0)                                           # the Save says "Your own pictures are in the game now"
     path = os.path.join(found.game_folder(title), 'rendering', 'goaliehelmet', f'goaliehelmet_0_{n}_cm.rpsgl')
     shown = rpsgl.Rpsgl(open(path, 'rb').read()).image(f'goaliehelmet_0_{n}_cm').convert('RGBA')
     green, right = shown.getpixel((128, 256)), shown.getpixel((384, 256))
     assert green[1] > 150 and green[0] < 80 and green[3] == 255
     base = masks.own_picture(disc, n).getpixel((384, 256))
     assert right[3] == 255 and max(abs(a - b) for a, b in zip(right[:3], base)) < 24    # the game's own mask there
+    os.remove(mine)                                                   # a picture that is gone: the Save says it failed
+    pics = pipeline.Pictures(found, title, [title], own_only=True)
+    built = model.apply_edits(raw, my, {}, 2026, art=pics)
+    art, _teams, _noted = pics.put_in(built, lambda msg: None)
+    assert art[2] == 1
     install.remove(lambda msg: None)
 
 

@@ -5,7 +5,9 @@ The game paints a goalie's mask from one 3D texture per mask number: `rendering/
 mask number n wears the same one, so a goalie with a picture of his own gets a mask number nobody wears
 (`equipment.free_mask_ids`, set in edits.py) and his picture goes into that number's file as a loose file, the way the
 jerseys do (`looks.py`, loose files proven in the game by `cli rendering-test`). The disc's file is the template: only its
-colour map is replaced, so the file keeps its layout. Nothing of the game's is shipped. NOT played in the game yet.
+colour map is replaced, so the file keeps its layout. Nothing of the game's is shipped. Seen in the lab (2026-12-07,
+EU 1.01): the loose file of mask n is worn by every goalie with masktype 0 and maskid n, read when the game boots; the
+picture also paints the cage's bars (they are on the same map). Mask type t would be `goaliehelmet_<t>_<n>_cm`.
 """
 import hashlib
 

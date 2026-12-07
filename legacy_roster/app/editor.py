@@ -1519,7 +1519,7 @@ class EditorController:
             if look_teams:
                 text += f" Jerseys and ice of {look_teams} team{'s' if look_teams > 1 else ''} are in the game now."
             if failed:
-                text, tone = text + f" {failed} of your pictures could not be made: pick another photo.", 'warn'
+                text, tone = text + f" {failed} of your pictures could not be made: pick another picture.", 'warn'
         self.set_status(text + later, tone if not later else 'warn')
 
     def _open_saved(self, folder):

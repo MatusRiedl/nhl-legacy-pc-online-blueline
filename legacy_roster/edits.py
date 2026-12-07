@@ -448,7 +448,9 @@ def _set_fields(b, prow, fields, changed):
         P.set(prow, 'pkRG', 0 if fields['shoots'] == 'L' else 1)
     if fields.get('birth'):
         y, m, d = fields['birth']
-        P.set(prow, 'dnFq', max(0, y - stock.birth_base(b.R)))
+        if getattr(b, 'edit_birth_base', None) is None:      # once per build: it reads the whole roster
+            b.edit_birth_base = stock.birth_base(b.R)
+        P.set(prow, 'dnFq', max(0, y - b.edit_birth_base))
         P.set(prow, 'pLKJ', m - 1)
         P.set(prow, 'iwsK', d - 1)
     if fields.get('country'):

@@ -1174,8 +1174,9 @@ class Pictures:
                 install_crests(result, self.rpcs3, self.title_id, self.targets, say)
             elif self.looks_for:
                 install_crests(result, self.rpcs3, self.title_id, self.targets, say, only=self.looks_for)
+            masks_done = (0, 0, 0)
             if self.photos or masks_:      # (before 1.01.0 only a Save with jerseys put them in: the mask stayed plain)
-                install_masks(result, self.rpcs3, self.title_id, self.targets, say)
+                masks_done = install_masks(result, self.rpcs3, self.title_id, self.targets, say)
             if P.ARENAS in self.parts:
                 install_arenas(result, self.rpcs3, self.title_id, self.targets, say)
             if P.BRIGHT_ICE in self.parts:
@@ -1192,7 +1193,7 @@ class Pictures:
                 art = install.install(self.rpcs3, self.title_id, portraits_, logos, say, names=names,
                                       also=[t for t in self.targets if t != self.title_id], skipped=skipped,
                                       menus=self.names_on, pictures=self.photos or own)
-            art = (art[0], art[1], art[2] + len(bad))
+            art = (art[0] + masks_done[0], art[1] + masks_done[1], art[2] + len(bad) + masks_done[2])
         except install.ArtError as err:  # the roster is saved; only the pictures are missing
             say(str(err))
             art = str(err)
@@ -1313,13 +1314,22 @@ def install_crests(result, rpcs3, title, targets, say, only=None):
 
 
 def install_masks(result, rpcs3, title, targets, say):
-    """The goalies' own mask pictures (art/masks.py), with the photos and logos."""
+    """The goalies' own mask pictures (art/masks.py), with the photos and logos. Returns (written, there already, failed),
+    counted with the player's other own pictures in what the Save says."""
     from .art import masks
+    looks = dict(getattr(result.builder, 'mask_looks', {}))
+    lines = []
+
+    def told(msg):
+        lines.append(msg)
+        say(msg)
     try:
-        masks.install_masks(rpcs3, title, dict(getattr(result.builder, 'mask_looks', {})), say,
-                            also=[t for t in targets if t != title])
+        written = masks.install_masks(rpcs3, title, looks, told, also=[t for t in targets if t != title])
     except Exception as err:
-        say(f"Goalie masks: left out ({err})")
+        told(f"Goalie masks: left out ({err})")
+        return 0, 0, len(looks)
+    failed = sum('left out' in m for m in lines)
+    return written, sum('installed already' in m for m in lines), failed
 
 
 def _extra(name, what, say, result):
