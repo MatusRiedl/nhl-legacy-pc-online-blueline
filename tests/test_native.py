@@ -636,6 +636,34 @@ def test_a_port_updated_to_105_under_the_patch_is_patched_again(patched_port, po
     assert st['patched'] and not st['stale'] and st['version'] == '0.29'
 
 
+V106 = (0x6b172237, 0x1a788000)         # NHLLegacy.exe of port 1.0.6 (2026-12-07)
+
+
+def test_a_port_updated_to_106_under_the_patch_is_patched_again(patched_port, port, tmp_path):
+    """1.01.0: the pack gets 1.0.6's file next to the five older ones. A port patched on 1.0.5 and then updated to 1.0.6 reads
+    stale, Patch again puts in 1.0.6's file; the launcher's own 32 teams is read there as on 1.0.5."""
+    assert V106 in savedata.NATIVE_PATCHED and V106 not in savedata.NATIVE_NO_TEAM32
+    builds = [{'stamp': f'{s:08x}', 'image': f'{i:08x}', 'file': f'XINPUT1_4-{s:08x}.dll'}
+              for s, i in ((0x6ae7cb75, 0x1a657000), V101, V102, V103, V105, V106)]
+    with zipfile.ZipFile(tmp_path / 'packs' / 'portpatch.zip', 'w') as z:
+        z.writestr('index.json', json.dumps({'version': '0.30', 'stamp': '6ae7cb75', 'image': '1a657000', 'builds': builds}))
+        z.writestr(patchinstall.PORT_FILE, b'for 1.0.0')
+        for b, body in zip(builds, (b'for 1.0.0', b'for 1.0.1', b'for 1.0.2', b'for 1.0.3', b'for 1.0.5', b'for 1.0.6')):
+            z.writestr(b['file'], body)
+    title = savedata.NATIVE_TITLE
+    build_of(port, *V105)
+    patchinstall.install_patch(patched_port, [title], roster=b'roster', say=lambda line: None)
+    assert (port / patchinstall.PORT_FILE).read_bytes() == b'for 1.0.5'
+    build_of(port, *V106)
+    assert savedata.find_rpcs3(str(port)).patchable
+    st = patchinstall.state(patched_port)[title]
+    assert st['stale'] and not st['patched']
+    patchinstall.install_patch(patched_port, [title], roster=b'roster', say=lambda line: None)
+    assert (port / patchinstall.PORT_FILE).read_bytes() == b'for 1.0.6'
+    st = patchinstall.state(patched_port)[title]
+    assert st['patched'] and not st['stale'] and st['version'] == '0.30'
+
+
 def test_the_launchers_own_32_teams_is_read_as_the_game_reads_it(tmp_path, monkeypatch):
     """Port 1.0.5's "32 teams (Puck Peak)": [game] team32, an [env] NHL_TEAM32 over it, the environment over both."""
     monkeypatch.delenv('NHL_TEAM32', raising=False)

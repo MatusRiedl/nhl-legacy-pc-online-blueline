@@ -9,8 +9,9 @@ What changed in each version, for players. Developers: details in [AGENTS.md](AG
 while the career loaded. Game patch 0.30 fixes it: the cup, its four clubs and the draft stay, and the first draft now has all 32
 teams. Press **Patch again** in the Game patch tab, then start a new Be a Pro career (a career that already froze stays broken).
 
-**NHL Legacy Native 1.0.5.** The game patch (32 teams, the year 2026) now works on NHL Legacy Native 1.0.5. Press **Patch** in the
-Game patch tab (or **Patch again** if you patched an older version before updating). NHL Legacy Native 1.0.5 has a 32 Teams switch
+**NHL Legacy Native 1.0.5 and 1.0.6.** The game patch (32 teams, the year 2026) now works on NHL Legacy Native 1.0.5 and
+1.0.6. Press **Patch** in the
+Game patch tab (or **Patch again** if you patched an older version before updating). NHL Legacy Native 1.0.5 and newer have a 32 Teams switch
 of its own in its launcher settings: Blueline's patch and that switch do the same thing, so use one of them. While the launcher's
 32 Teams is on, Blueline does not patch the game and makes 32-team rosters for it; turn it off before you press Patch. While
 Blueline's patch is on, Team Packs may not work fully. A European copy of NHL Legacy Native now finds its own rosters (not tried

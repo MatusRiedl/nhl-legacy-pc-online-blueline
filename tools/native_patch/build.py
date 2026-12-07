@@ -97,6 +97,16 @@ BUILDS = {
                      ps3_hle_call=0x1453b7270),
         data=dict(vm_base=0x154e5bec0, g_vm_ld_gate=0x154fb7ec0, g_vm_st_gate=0x1572ddbe0, g_ww_hi=0x154fb7e9c,
                   tls_index=0x159a47d08)),
+    # 1.0.6 (2026-12-07): the same lift; two more of the port's own hooks differ (0x1276a0, 0x140974: its jersey select and
+    # pack-season fixes), neither one we swap. Found by pair.py from 1.0.5's row: docs/notes/native-105.md section 1b.
+    (0x6b172237, 0x1a788000): dict(
+        table=0x1442ad40, code_end=0x1a62e4c, tramp_off=0x44c0,
+        helpers=dict(vm_read8=0x140010850, vm_read16=0x145191900, vm_read32=0x145153570, vm_read64=0x145157400,
+                     vm_write8=0x1445d36a0, vm_write16=0x14503a960, vm_write32=0x14503a660, vm_write64=0x144e5c910,
+                     ppu_ww_note_st16=0x145191060, ps3_indirect_call=0x1445d33c0, ppu_stdcx64=0x1445d2ff0,
+                     ps3_hle_call=0x1453b7870),
+        data=dict(vm_base=0x154e5cec0, g_vm_ld_gate=0x154fb8f40, g_vm_st_gate=0x1572df500, g_ww_hi=0x154fb8f1c,
+                  tls_index=0x159a49628)),
 }
 
 

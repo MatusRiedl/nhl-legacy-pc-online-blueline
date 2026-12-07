@@ -410,7 +410,8 @@ NATIVE_PATCHED = {(0x6ae7cb75, 0x1a657000),     # the builds of NHLLegacy.exe ou
                   (0x6af40f41, 0x1a614000),     # 1.0.1 (0.98.0),
                   (0x6af8ae19, 0x1a633000),     # 1.0.2 (0.98.2),
                   (0x6afcdb77, 0x1a634000),     # 1.0.3 (1.00.0),
-                  (0x6b1316e7, 0x1a787000)}     # 1.0.5 (1.01.0; 1.0.4 left out)
+                  (0x6b1316e7, 0x1a787000),     # 1.0.5 (1.01.0; 1.0.4 left out),
+                  (0x6b172237, 0x1a788000)}     # 1.0.6 (1.01.0)
 NATIVE_NO_TEAM32 = {(0x6ae7cb75, 0x1a657000), (0x6af40f41, 0x1a614000), (0x6af8ae19, 0x1a633000), (0x6afcdb77, 0x1a634000)}
                                         # builds before the launcher's own "32 teams" (1.0.0-1.0.3: the key is not read there)
 
