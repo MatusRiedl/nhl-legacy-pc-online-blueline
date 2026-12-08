@@ -3,7 +3,7 @@
 What changed in each version, for players. Developers: details in [AGENTS.md](AGENTS.md)
 ("Current state") and [docs/ROADMAP.md](docs/ROADMAP.md).
 
-## 1.01.0 (not released yet)
+## 1.01.0 (2026-12-08)
 
 **Be a Pro with the NHL Entry Draft start no longer freezes.** With the game patch, a pro who starts at the Memorial Cup froze
 while the career loaded. Game patch 0.30 fixes it: the cup, its four clubs and the draft stay, and the first draft now has all 32
