@@ -177,6 +177,10 @@ def pretend_native(folder):
         f.write('[paths]\ndisc = game\nuser = user\n[launcher]\n')
     sd = os.path.join(root, 'user', 'gamedata', 'dev_hdd0', 'home', '00000001', 'savedata')
     shutil.copytree(BASE, os.path.join(sd, os.path.basename(BASE).replace('BLES02153', 'BLUS31540')))
+    if os.environ.get('SHOT_PACK'):     # a team pack mod switched on (the Game patch tab refuses Patch / says why)
+        packs = os.path.join(root, 'mods', os.environ['SHOT_PACK'], 'USRDIR', 'teampacks')
+        os.makedirs(packs)
+        open(os.path.join(packs, 'pack.ini'), 'w').close()
     return os.path.join(root, 'NHLLauncher.exe')
 
 

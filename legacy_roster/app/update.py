@@ -769,6 +769,8 @@ class UpdateController:
             return X.PATCH_NEEDS_GAME
         if self._team32() == 'alone':
             return X.PATCH_TEAM32
+        if self._packs() and not any(st.get('patched') or st.get('stale') for st in self.patch_state.values()):
+            return X.PATCH_PACKS        # patched already: Unpatch stays (the view's note says why)
         return None                     # RPCS3 running: Patch / Unpatch say so when pressed
 
     def patch(self):
@@ -875,6 +877,12 @@ class UpdateController:
         if not on:
             return None
         return 'both' if any(st.get('patched') or st.get('stale') for st in on) else 'alone'
+
+    def _packs(self):
+        """The port's mods with a team pack that is on ([] when none, or not a port; patchinstall._port_state 'packs')."""
+        if self.rpcs3 is None or not self.rpcs3.native:
+            return []
+        return next((st.get('packs') for st in self.patch_state.values() if st.get('packs')), [])
 
     def unpatch(self):
         """Step 2's Unpatch button: the game patch out of RPCS3, after a question."""
@@ -1627,7 +1635,8 @@ class UpdateController:
         native_host = self.rpcs3 is not None and self.rpcs3.native
         left = port and any(st.get('stale') for st in self.patch_state.values())    # only Unpatch: the port changed under the patch
         team32 = self._team32()
-        off = (port and not left) or why in (X.PATCH_NEEDS_RPCS3, X.PATCH_TEAM32)
+        off = (port and not left) or why in (X.PATCH_NEEDS_RPCS3, X.PATCH_TEAM32, X.PATCH_PACKS)
+        packs = self._packs() if team32 != 'alone' else []      # patched with a team pack on: only Unpatch, and why
         patched = [t for t, st in self.patch_state.items() if st.get('patched') or st.get('stale')] \
             if not off else []                              # stale: patched before update 1.01 was known
         old = [t for t in patched if self.patch_state[t].get('version') != gamepatch.TEAMS_VERSION
@@ -1644,7 +1653,7 @@ class UpdateController:
             state = {'text': X.NOT_PATCHED, 'tone': 'muted'}
         buttons = []
         if not off and self.versions:
-            if left:
+            if left or packs:
                 label = None
             elif old:
                 label = "Patch again"
@@ -1660,7 +1669,9 @@ class UpdateController:
                 buttons.append({'label': "Unpatch", 'call': 'unpatch', 'enabled': free, 'kind': 'gold-line'})
         switch = not self.busy and not off
         note = X.PATCH_TEAM32_BOTH if team32 == 'both' else None if off else why
-        if team32 == 'both':
+        if packs and patched:
+            note = X.packs_patched(packs)
+        if team32 == 'both' or (packs and patched):
             state = {'text': state['text'], 'tone': 'amber'}
         return {'title': X.PATCH_TITLE, 'sub': X.PATCH_SUB, 'state': state,
                 'note': note,

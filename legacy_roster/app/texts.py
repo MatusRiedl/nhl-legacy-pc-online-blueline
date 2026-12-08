@@ -123,8 +123,8 @@ PATCH_ASK = ["This patches the game in RPCS3 (every version you have) for 32 tea
 PATCH_ASK_NATIVE = ["This patches NHL Legacy Native for 32 teams and the year 2026. It adds one small file next to NHLLegacy.exe: "
                     "the game's own files are not changed.",
                     *PATCH_ASK[1:3],
-                    "Team packs of the launcher (new leagues) may not all work while this patch is in: the launcher's own "
-                    "\"32 teams\" changes some of the same parts of the game.",
+                    "Team packs of the launcher (new leagues) show no teams while this patch is in: "
+                    "for them, use the launcher's own \"32 teams (Puck Peak)\" instead.",
                     "Unpatch (in step 2) takes it out again. The game and its launcher must be closed for both."]
 UNPATCH_ASK = ["This takes the game patch out of RPCS3: the game is as it was.",
                "Rosters made for the patch, and Season and Be a GM saves started with it, do not open without it. "
@@ -140,6 +140,17 @@ PATCH_TEAM32 = ("\"32 teams (Puck Peak)\" is on in NHL Legacy Native's launcher:
                 "program's patch instead (online play needs it), turn it off in the launcher's settings, then press Patch.")
 PATCH_TEAM32_BOTH = ("\"32 teams (Puck Peak)\" is on in NHL Legacy Native's launcher too. Turn it off in the launcher's settings: "
                      "this program's patch already plays 32 teams.")
+PATCH_PACKS = ("A team pack (a mod with new leagues and teams) is on in NHL Legacy Native: its teams do not show while this "
+               "program's game patch is in. For 32 teams with team packs, turn on \"32 teams (Puck Peak)\" in the launcher's "
+               "settings instead. Online play needs this program's patch: turn the team pack off in the launcher's Mods first.")
+
+
+def packs_patched(mods):
+    """The Game patch tab's note when our patch is in and team packs are on (their teams do not show)."""
+    return (f"The team pack{'s' if len(mods) > 1 else ''} {', '.join(mods)} cannot show {'their' if len(mods) > 1 else 'its'} "
+            "teams while this program's game patch is in. Press Unpatch, then turn on \"32 teams (Puck Peak)\" in NHL Legacy "
+            "Native's launcher settings: it plays 32 teams and shows team packs. Online play needs this program's patch: "
+            "turn the team pack off in the launcher's Mods to play online.")
 
 
 def team32_alone(season):
@@ -232,7 +243,7 @@ _ON_THE_PORT = {
         "other rosters as damaged: update one of them first.",
         "Start a new Season, Be a GM or Be a Pro after patching. Saves started with the patch need it to go on.",
         "Online play needs the patch here: it is what lets NHL Legacy Native play online, also with RPCS3 players.",
-        "Team packs of the launcher (new leagues) may not all work while the patch is in.",
+        "Team packs of the launcher (new leagues) show no teams while the patch is in, so Patch waits until they are off.",
         "The launcher's own \"32 teams (Puck Peak)\" is a copy of this patch: keep it off while this patch is in. With it on "
         "and this patch out, updates make rosters for 32 teams too.",
     ],

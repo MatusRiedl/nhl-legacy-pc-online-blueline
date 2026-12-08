@@ -556,6 +556,9 @@ def cmd_game_patch(args):
             print(f"{savedata.region(title)}: online play is set up")
         if st['patched'] and st.get('team32'):
             print(patchinstall.PORT_TEAM32.split(':')[0] + " too: turn it off in the launcher's settings.")
+        if (st['patched'] or st['stale']) and st.get('packs') and not st.get('team32'):
+            print(f"Team packs on ({', '.join(st['packs'])}): their teams do not show while this game patch is in. Run "
+                  "game-patch remove and turn on \"32 teams (Puck Peak)\" in the launcher's settings instead.")
         if st['patched']:
             extra = [what for what, on in (("the intro skipped", st['intro']), ("no pop-ups at start", st['login'])) if on]
             print(f"{savedata.region(title)}: patched for 32 teams and the year 2026 ({st['version']}, game "

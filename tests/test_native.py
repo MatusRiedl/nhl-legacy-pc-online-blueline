@@ -751,6 +751,63 @@ def test_unpatch_takes_our_patch_out_while_the_launchers_32_teams_is_on(patched_
     assert not st['patched'] and st['team32'] and patchinstall.thirty_two(patched_port) == [title]
 
 
+def with_pack(port, name='SIJHL Pack'):
+    """A mod with a team pack (port 1.0.4+ adds its leagues and teams as a roster loads)."""
+    folder = port / 'mods' / name / 'USRDIR' / 'teampacks'
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / 'sijhl.ini').write_text("[league]\nname = SIJHL\n", encoding='utf-8')
+
+
+def test_team_packs_are_the_mods_switched_on_that_hold_one(port):
+    found = savedata.find_rpcs3(str(port))
+    assert found.team_packs == []
+    with_pack(port)
+    with_pack(port, 'Off Pack')
+    (port / 'mods' / 'Just Pictures' / 'USRDIR').mkdir(parents=True)
+    (port / 'nhl_settings.ini').write_text(INI + "[mods]\nOff Pack = 0\nSIJHL Pack = 1\n", encoding='utf-8')
+    assert savedata.find_rpcs3(str(port)).team_packs == ['SIJHL Pack']
+
+
+def test_patch_is_refused_while_a_team_pack_is_on_and_unpatch_still_works(patched_port, port, monkeypatch):
+    """A tester (2026-12-08): after 1.01.0 patched port 1.0.6, a team pack's leagues listed no teams (Anaheim in Select Teams):
+    our copies of six functions drop the port's pack hooks. Patch is refused while a pack is on; Unpatch is not."""
+    monkeypatch.delenv('NHL_TEAM32', raising=False)
+    title = savedata.NATIVE_TITLE
+    patchinstall.install_patch(patched_port, [title], roster=b'roster', say=lambda line: None)
+    with_pack(port)
+    found = savedata.find_rpcs3(str(port))
+    st = patchinstall.state(found)[title]
+    assert st['patched'] and st['packs'] == ['SIJHL Pack']
+    with pytest.raises(patchinstall.PatchError, match='team pack'):
+        patchinstall.install_patch(found, [title], roster=b'roster', say=lambda line: None)
+    patchinstall.remove(found, say=lambda line: None)
+    assert not (port / patchinstall.PORT_FILE).exists()
+    with pytest.raises(patchinstall.PatchError, match='team pack'):
+        patchinstall.install_patch(found, [title], roster=b'roster', say=lambda line: None)
+    assert not (port / patchinstall.PORT_FILE).exists()
+
+
+def test_the_game_patch_tab_with_a_team_pack_on(window, port, monkeypatch):
+    from legacy_roster.app import texts as X
+    from .test_app import wait
+    monkeypatch.delenv('NHL_TEAM32', raising=False)
+    as_105(port, monkeypatch)
+    with_pack(port)
+    window.set_rpcs3(str(port))
+    wait(lambda: not window.scanning and window.rpcs3.patchable)
+    assert window.patchable() == X.PATCH_PACKS
+    view = window.snapshot()['patch']
+    assert view['buttons'] == [] and view['state']['text'] == X.PATCH_PACKS
+    window.patch_state[window.rpcs3.title].update(patched=True, version=gamepatch.TEAMS_VERSION)     # patched by 1.01.0 before
+    assert window.patchable() is None
+    view = window.snapshot()['patch']
+    assert view['note'] == X.packs_patched(['SIJHL Pack']) and view['state']['tone'] == 'amber'
+    assert [b['label'] for b in view['buttons']] == ["Unpatch"]
+    (port / 'nhl_settings.ini').write_text(TEAM32, encoding='utf-8')     # the launcher's 32 teams shows packs: no warning
+    window.patch_state[window.rpcs3.title].update(patched=False, team32=True)
+    assert window.patchable() == X.PATCH_TEAM32
+
+
 def test_a_patch_file_put_in_before_0_98_0_counts_as_one_for_1_0_0():
     assert patchinstall._port_stamp({'source': 'patch:0.27:abc'}) == 0x6ae7cb75
     assert patchinstall._port_stamp({'source': 'patch:0.27:abc:6af40f41'}) == 0x6af40f41

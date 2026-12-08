@@ -524,6 +524,22 @@ class Native(Rpcs3):
         return (self._team32_setting('more_leagues', 'NHL_MORE_LEAGUES') or '').startswith('1')
 
     @property
+    def team_packs(self):
+        """The mods switched on in the launcher that hold a team pack (`USRDIR/teampacks/*.ini`: port 1.0.4+ adds their leagues
+        and teams to a roster as it loads). Our game patch swaps six of the functions the port changed to list them, so with
+        it in their teams do not show (Select Teams gives Anaheim). A mod is on unless `[mods] <name> = 0` (the launcher's
+        list_mods). Only read."""
+        off = {name for name, value in read_ini(self.ini).get('mods', {}).items() if value.strip() == '0'}
+        found = []
+        for mod in sorted(glob.glob(os.path.join(glob.escape(self.mods), '*'))):
+            name = os.path.basename(mod)
+            if name.startswith('.') or name in off or not os.path.isdir(mod):
+                continue
+            if glob.glob(os.path.join(glob.escape(mod), 'USRDIR', 'teampacks', '*.ini')):
+                found.append(name)
+        return found
+
+    @property
     def league_names(self):
         """{league id: name} the launcher gives leagues 16-31 (`league_names`, "22=Name;23=Name"). Only read."""
         from .layout import parse_league_names

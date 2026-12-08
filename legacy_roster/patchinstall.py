@@ -64,6 +64,9 @@ PORT_OTHER = ("This version of NHL Legacy Native is not the one the game patch w
 PORT_NEWER = "NHL Legacy Native has a new version, and the game patch in it is for the old one."   # a build we have a file for
 PORT_TEAM32 = ("\"32 teams (Puck Peak)\" is on in NHL Legacy Native's launcher: it is its own copy of this game patch. Turn it off "
                "in the launcher's settings, then press Patch.")
+PORT_PACKS = ("A team pack (a mod with new leagues and teams) is on in NHL Legacy Native: its teams do not show while this "
+              "game patch is in. For 32 teams with team packs, turn on \"32 teams (Puck Peak)\" in the launcher's settings "
+              "instead. To use this patch (online play needs it), turn the team pack off in the launcher's Mods first.")
 
 
 class PatchError(RuntimeError):
@@ -409,6 +412,8 @@ def check(rpcs3, titles):
         raise PatchError(PORT_OTHER)
     if rpcs3 is not None and rpcs3.native and rpcs3.team32:     # two copies of the patch would swap the same functions twice
         raise PatchError(PORT_TEAM32)
+    if rpcs3 is not None and rpcs3.native and rpcs3.team_packs:     # our copies of six functions drop the port's pack hooks
+        raise PatchError(PORT_PACKS)
     if rpcs3 is None or not rpcs3.patchable:
         raise PatchError("The game patch needs RPCS3: pick the RPCS3 program (rpcs3.exe on Windows). A folder of saves "
                          "cannot take it.")
@@ -807,7 +812,7 @@ def _port_state(rpcs3):
     return {'patched': bool(fits and rights), 'version': entry['source'].split(':')[1] if entry else None,
             'game': gamepatch.VERSIONS[-1], 'stale': bool(entry and not fits), 'intro': False, 'login': False,
             'news': bool(entry), 'online': bool(entry), 'rights': rights if entry else None,
-            'team32': rpcs3.team32, 'season': rpcs3.team32_season}
+            'team32': rpcs3.team32, 'season': rpcs3.team32_season, 'packs': rpcs3.team_packs}
 
 
 def installed_rights(rpcs3, title):

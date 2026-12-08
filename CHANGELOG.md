@@ -3,6 +3,13 @@
 What changed in each version, for players. Developers: details in [AGENTS.md](AGENTS.md)
 ("Current state") and [docs/ROADMAP.md](docs/ROADMAP.md).
 
+## 1.01.1 (2026-12-08)
+
+**Team packs on NHL Legacy Native.** Since 1.01.0 the game patch also went onto NHL Legacy Native 1.0.5 and 1.0.6, and there a
+team pack's leagues showed no teams (Select Teams gave Anaheim). Blueline now refuses Patch while a team pack is switched on, and
+on a patched game it says why and offers Unpatch. For 32 teams with team packs, use "32 teams (Puck Peak)" in the launcher's
+settings. Online play still needs Blueline's patch: switch the team pack off in the launcher's Mods to play online.
+
 ## 1.01.0 (2026-12-08)
 
 **Be a Pro with the NHL Entry Draft start no longer freezes.** With the game patch, a pro who starts at the Memorial Cup froze
